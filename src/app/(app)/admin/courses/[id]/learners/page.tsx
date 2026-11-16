@@ -4,7 +4,6 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, SelectField, SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -19,9 +18,8 @@ export const metadata: Metadata = { title: "Learners" };
 
 const STATUS = { completed: ["green", "Completed"], in_progress: ["blue", "In Progress"], not_started: ["gray", "Not Started"] } as const;
 
-export default async function CourseLearners({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function CourseLearners({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const course = await getAdminCourse(id);
   const supabase = await createClient();
@@ -50,7 +48,6 @@ export default async function CourseLearners({ params, searchParams }: { params:
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <PageHeader title={course.title} crumbs={[{ label: "Course Management", href: "/admin/courses" }, { label: course.title, href: `/admin/courses/${id}` }, { label: "Learners" }]} banner={false} />
       <CourseTabs id={id} active="learners" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card>
         <form action={enrollLearner} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="course_id" value={id} />
@@ -102,7 +99,7 @@ export default async function CourseLearners({ params, searchParams }: { params:
                   <Td className="text-right">
                     <form action={removeEnrollment}>
                       <input type="hidden" name="id" value={r.id} />
-                      <ConfirmSubmit variant="link" message="Remove this learner from the course?">
+                      <ConfirmSubmit variant="link" title="Keluarkan peserta ini?" message="Peserta akan dikeluarkan dari course ini." confirmLabel="Ya, Keluarkan">
                         Remove
                       </ConfirmSubmit>
                     </form>

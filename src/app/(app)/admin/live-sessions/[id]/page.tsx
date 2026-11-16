@@ -4,7 +4,6 @@ import { ContentTabs } from "@/components/admin/AdminTabs";
 import { SessionForm, type SessionValues } from "@/components/admin/SessionForm";
 import { Avatar } from "@/components/ui/Avatar";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
@@ -17,9 +16,8 @@ import { deleteSession, saveSession, setAttendance } from "../../content-actions
 
 export const metadata: Metadata = { title: "Manage Session" };
 
-export default async function AdminSession({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function AdminSession({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const supabase = await createClient();
   const [{ data: s }, { data: regs }, courses, categories, staff] = await Promise.all([
@@ -44,7 +42,6 @@ export default async function AdminSession({ params, searchParams }: { params: P
     <div className="flex flex-col gap-4">
       <PageHeader title={s.title} crumbs={[{ label: "Live Sessions", href: "/admin/live-sessions" }, { label: s.title }]} banner={false} />
       <ContentTabs active="sessions" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title={`Registrations & Attendance (${list.filter((r) => r.attended).length}/${list.length} attended)`} />
         {list.length === 0 ? (
@@ -94,7 +91,7 @@ export default async function AdminSession({ params, searchParams }: { params: P
         <SessionForm action={saveSession} initial={s as SessionValues} courses={courses} categories={categories} staff={staff} />
         <form action={deleteSession} className="border-t border-line pt-3">
           <input type="hidden" name="id" value={id} />
-          <ConfirmSubmit variant="link" message="Delete this session and its registrations?">
+          <ConfirmSubmit variant="link" title="Hapus sesi ini?" message="Sesi beserta data pendaftarannya akan dihapus permanen." confirmLabel="Ya, Hapus Sesi">
             Delete session
           </ConfirmSubmit>
         </form>

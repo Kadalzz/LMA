@@ -7,7 +7,6 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, Field, SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireRole } from "@/lib/auth";
@@ -19,15 +18,8 @@ import { deleteAssignment, gradeSubmission, saveAssignment } from "../../../acti
 
 export const metadata: Metadata = { title: "Grade Assignment" };
 
-export default async function AssignmentAdmin({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string; aid: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
-}) {
+export default async function AssignmentAdmin({ params }: { params: Promise<{ id: string; aid: string }> }) {
   const { id, aid } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const course = await getAdminCourse(id);
   const supabase = await createClient();
@@ -62,7 +54,6 @@ export default async function AssignmentAdmin({
         banner={false}
       />
       <CourseTabs id={id} active="assignments" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title={`Submissions (${list.length})`} />
         {list.length === 0 && <EmptyState title="No submissions yet" />}
@@ -106,7 +97,7 @@ export default async function AssignmentAdmin({
         <form action={deleteAssignment} className="border-t border-line pt-3">
           <input type="hidden" name="id" value={a.id} />
           <input type="hidden" name="course_id" value={id} />
-          <ConfirmSubmit variant="link" message="Delete this assignment and all submissions?">
+          <ConfirmSubmit variant="link" title="Hapus assignment ini?" message="Assignment beserta semua submission peserta akan dihapus permanen." confirmLabel="Ya, Hapus Assignment">
             Delete assignment
           </ConfirmSubmit>
         </form>

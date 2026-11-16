@@ -4,7 +4,6 @@ import { CourseTabs } from "@/components/admin/AdminTabs";
 import { LessonFields } from "@/components/admin/LessonFields";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, Field, SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireRole } from "@/lib/auth";
@@ -15,9 +14,8 @@ import { deleteLesson, deleteModule, moveModule, saveLesson, saveModule } from "
 
 export const metadata: Metadata = { title: "Modules & Lessons" };
 
-export default async function CourseContentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function CourseContentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const course = await getAdminCourse(id);
   const supabase = await createClient();
@@ -32,7 +30,6 @@ export default async function CourseContentPage({ params, searchParams }: { para
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <PageHeader title={course.title} crumbs={[{ label: "Course Management", href: "/admin/courses" }, { label: course.title, href: `/admin/courses/${id}` }, { label: "Modules & Lessons" }]} banner={false} />
       <CourseTabs id={id} active="content" />
-      <Flash ok={sp.ok} error={sp.error} />
       <p className="text-[13px] text-muted">
         {modules.length} modules · {modules.reduce((s, m) => s + m.lessons.length, 0)} lessons · total {formatDuration(course.duration_minutes)} (calculated from lesson durations)
       </p>
@@ -79,7 +76,7 @@ export default async function CourseContentPage({ params, searchParams }: { para
             </form>
             <form action={deleteModule}>
               <input type="hidden" name="id" value={m.id} />
-              <ConfirmSubmit variant="link" message={`Delete module "${m.title}" and all of its lessons?`} className="grid size-8 place-items-center text-muted hover:text-danger">
+              <ConfirmSubmit variant="link" title="Hapus modul ini?" message={`Modul "${m.title}" beserta semua lesson di dalamnya akan dihapus permanen.`} confirmLabel="Ya, Hapus Modul" className="grid size-8 place-items-center text-muted hover:text-danger">
                 <Trash2 className="size-4" />
               </ConfirmSubmit>
             </form>
@@ -109,7 +106,7 @@ export default async function CourseContentPage({ params, searchParams }: { para
                   </form>
                   <form action={deleteLesson} className="mt-2 text-right">
                     <input type="hidden" name="id" value={l.id} />
-                    <ConfirmSubmit variant="link" message={`Delete lesson "${l.title}"?`} className="text-xs">
+                    <ConfirmSubmit variant="link" title="Hapus lesson ini?" message={`Lesson "${l.title}" akan dihapus permanen.`} confirmLabel="Ya, Hapus Lesson" className="text-xs">
                       Delete lesson
                     </ConfirmSubmit>
                   </form>

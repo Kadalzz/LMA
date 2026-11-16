@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
 import { requireRole } from "@/lib/auth";
@@ -18,8 +17,7 @@ import { saveSession } from "../content-actions";
 
 export const metadata: Metadata = { title: "Live Session Management" };
 
-export default async function AdminSessions({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  const sp = await searchParams;
+export default async function AdminSessions() {
   await requireRole(["admin", "instructor"]);
   const supabase = await createClient();
   const [{ data }, { data: counts }, courses, categories, staff] = await Promise.all([
@@ -36,7 +34,6 @@ export default async function AdminSessions({ searchParams }: { searchParams: Pr
     <div className="flex flex-col gap-4">
       <PageHeader title="Live Session Management" description="Create live sessions, set schedules, manage registrations, attendance and recordings." />
       <ContentTabs active="sessions" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title="Sessions" />
         {(data ?? []).length === 0 ? (

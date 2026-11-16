@@ -19,8 +19,8 @@ export async function saveSession(fd: FormData) {
   const back = id ? `/admin/live-sessions/${id}` : "/admin/live-sessions";
   const starts = fromLocalInput(fd.get("starts_at"));
   const ends = fromLocalInput(fd.get("ends_at"));
-  if (!str(fd, "title") || !starts || !ends) go(back, "error", "Title, start and end time are required.");
-  if (ends! <= starts!) go(back, "error", "End time must be after the start time.");
+  if (!str(fd, "title") || !starts || !ends) go(back, "error", "Judul, waktu mulai, dan waktu selesai wajib diisi.");
+  if (ends! <= starts!) go(back, "error", "Waktu selesai harus setelah waktu mulai.");
   const row: Record<string, unknown> = {
     title: str(fd, "title"),
     description: opt(fd, "description"),
@@ -39,7 +39,7 @@ export async function saveSession(fd: FormData) {
   const supabase = await createClient();
   const { error } = id ? await supabase.from("live_sessions").update(row).eq("id", id) : await supabase.from("live_sessions").insert(row);
   revalidatePath("/", "layout");
-  go(back, error ? "error" : "ok", error ? error.message : id ? "Session updated." : "Live session created.");
+  go(back, error ? "error" : "ok", error ? error.message : id ? "Sesi berhasil diperbarui" : "Sesi live berhasil ditambahkan");
 }
 
 export async function deleteSession(fd: FormData) {
@@ -47,7 +47,7 @@ export async function deleteSession(fd: FormData) {
   const supabase = await createClient();
   await supabase.from("live_sessions").delete().eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
-  go("/admin/live-sessions", "ok", "Session deleted.");
+  go("/admin/live-sessions", "ok", "Sesi berhasil dihapus");
 }
 
 export async function setAttendance(fd: FormData) {
@@ -65,8 +65,8 @@ export async function saveResource(fd: FormData) {
   const { user } = await requireRole([...STAFF]);
   const file = fd.get("file");
   const link = opt(fd, "link");
-  if (!str(fd, "title")) go("/admin/resources", "error", "Title is required.");
-  if (!hasFile(file) && !link) go("/admin/resources", "error", "Upload a file or provide a link.");
+  if (!str(fd, "title")) go("/admin/resources", "error", "Judul wajib diisi.");
+  if (!hasFile(file) && !link) go("/admin/resources", "error", "Unggah file atau isi link.");
   const courseId = opt(fd, "course_id");
   let fileUrl = link!;
   let size: number | null = null;
@@ -75,7 +75,7 @@ export async function saveResource(fd: FormData) {
     try {
       fileUrl = await uploadFile("resources", courseId ?? "general", file);
     } catch (e) {
-      go("/admin/resources", "error", `Upload failed: ${(e as Error).message}`);
+      go("/admin/resources", "error", `Gagal mengunggah file: ${(e as Error).message}`);
     }
     size = file.size;
     type = fileTypeOf(file.name);
@@ -93,7 +93,7 @@ export async function saveResource(fd: FormData) {
     tags: str(fd, "tags").split(",").map((t) => t.trim()).filter(Boolean).slice(0, 6),
   });
   revalidatePath("/", "layout");
-  go("/admin/resources", error ? "error" : "ok", error ? error.message : "Resource uploaded.");
+  go("/admin/resources", error ? "error" : "ok", error ? error.message : "Resource berhasil ditambahkan");
 }
 
 export async function deleteResource(fd: FormData) {
@@ -110,7 +110,7 @@ export async function savePath(fd: FormData) {
   const id = str(fd, "id");
   const title = str(fd, "title");
   const back = id ? `/admin/learning-paths/${id}` : "/admin/learning-paths";
-  if (!title) go(back, "error", "Title is required.");
+  if (!title) go(back, "error", "Judul wajib diisi.");
   const row: Record<string, unknown> = {
     title,
     slug: slugify(str(fd, "slug") || title),
@@ -125,8 +125,8 @@ export async function savePath(fd: FormData) {
     ? await supabase.from("learning_paths").update(row).eq("id", id).select("id").single()
     : await supabase.from("learning_paths").insert(row).select("id").single();
   revalidatePath("/", "layout");
-  if (error || !data) go(back, "error", error?.code === "23505" ? "Slug already used." : (error?.message ?? "Failed to save."));
-  go(`/admin/learning-paths/${data!.id}`, "ok", id ? "Learning path saved." : "Learning path created. Add courses below.");
+  if (error || !data) go(back, "error", error?.code === "23505" ? "Slug sudah dipakai." : (error?.message ?? "Gagal menyimpan."));
+  go(`/admin/learning-paths/${data!.id}`, "ok", id ? "Learning path berhasil diperbarui" : "Learning path berhasil ditambahkan");
 }
 
 export async function deletePath(fd: FormData) {
@@ -134,14 +134,14 @@ export async function deletePath(fd: FormData) {
   const supabase = await createClient();
   await supabase.from("learning_paths").delete().eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
-  go("/admin/learning-paths", "ok", "Learning path deleted.");
+  go("/admin/learning-paths", "ok", "Learning path berhasil dihapus");
 }
 
 export async function addPathCourse(fd: FormData) {
   await requireRole([...STAFF]);
   const pathId = str(fd, "path_id");
   const back = `/admin/learning-paths/${pathId}`;
-  if (!str(fd, "course_id")) go(back, "error", "Choose a course.");
+  if (!str(fd, "course_id")) go(back, "error", "Pilih course.");
   const supabase = await createClient();
   const { count } = await supabase.from("learning_path_courses").select("course_id", { count: "exact", head: true }).eq("path_id", pathId);
   const { error } = await supabase.from("learning_path_courses").upsert({
@@ -151,7 +151,7 @@ export async function addPathCourse(fd: FormData) {
     position: Number(fd.get("position")) || (count ?? 0) + 1,
   });
   revalidatePath("/", "layout");
-  go(back, error ? "error" : "ok", error ? error.message : "Course added to the path.");
+  go(back, error ? "error" : "ok", error ? error.message : "Course ditambahkan ke learning path");
 }
 
 export async function removePathCourse(fd: FormData) {

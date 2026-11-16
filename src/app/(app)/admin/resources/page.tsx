@@ -6,7 +6,6 @@ import { Badge, categoryVariant } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, Field, SelectField, SubmitButton, TextareaField } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination, pageParam, paginate } from "@/components/ui/Pagination";
@@ -35,7 +34,6 @@ export default async function AdminResources({ searchParams }: { searchParams: P
     <div className="flex flex-col gap-4">
       <PageHeader title="Resource Management" description="Upload learning materials, manage categories and access." />
       <ContentTabs active="resources" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title="Upload Resource" />
         <form action={saveResource} className="grid gap-4 md:grid-cols-2">
@@ -96,7 +94,7 @@ export default async function AdminResources({ searchParams }: { searchParams: P
                   <Td className="text-right">
                     <form action={deleteResource}>
                       <input type="hidden" name="id" value={r.id} />
-                      <ConfirmSubmit variant="link" message={`Delete "${r.title}"?`} className="text-muted hover:text-danger">
+                      <ConfirmSubmit variant="link" title="Hapus resource ini?" message={`"${r.title}" akan dihapus dan tidak bisa diunduh lagi oleh peserta.`} confirmLabel="Ya, Hapus Resource" className="text-muted hover:text-danger">
                         <Trash2 className="size-4" />
                       </ConfirmSubmit>
                     </form>

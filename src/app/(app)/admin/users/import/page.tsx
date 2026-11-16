@@ -3,7 +3,6 @@ import { ServiceKeyNotice } from "@/components/layout/AdminNotice";
 import { LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SubmitButton } from "@/components/ui/Form";
-import { Flash } from "@/components/ui/Flash";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireRole } from "@/lib/auth";
 import { isAdminApiConfigured } from "@/lib/supabase/admin";
@@ -11,13 +10,11 @@ import { importUsers } from "../actions";
 
 export const metadata: Metadata = { title: "Import Users" };
 
-export default async function ImportUsersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const sp = await searchParams;
+export default async function ImportUsersPage() {
   await requireRole(["admin"]);
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <PageHeader title="Import Users" crumbs={[{ label: "User Management", href: "/admin/users" }, { label: "Import" }]} banner={false} />
-      <Flash error={sp.error} />
       {!isAdminApiConfigured && <ServiceKeyNotice />}
       <Card className="flex flex-col gap-4">
         <p className="text-sm text-ink">Upload a CSV file with the following header row:</p>
