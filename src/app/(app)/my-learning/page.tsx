@@ -5,9 +5,9 @@ import { CourseProgressCard, PathLevels, ScheduleRow } from "@/components/learne
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
-import { Icon } from "@/components/ui/Icon";
+import { Icon, LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Donut } from "@/components/ui/ProgressBar";
 import { Tabs } from "@/components/ui/Tabs";
@@ -79,36 +79,60 @@ export default async function MyLearningPage({
     { key: "not_started", title: "Not Started" },
   ];
 
-  return (
-    <PageLayout
-      header={
-        <PageHeader
-          title="My Learning"
-          description="Manage your courses, track your progress, and continue your learning journey."
-          actions={
-            <div className="flex flex-wrap gap-3">
-              <div className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-2.5">
-                <Donut value={overallProgress(all)} size={56} />
-                <div>
-                  <p className="text-sm font-bold text-ink">Overall Progress</p>
-                  <p className="text-xs text-muted">
-                    {counts.completed} of {all.length} courses completed
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-2.5">
-                <span className="grid size-11 place-items-center rounded-xl bg-accent">
-                  <Icon src="/figma/icons/stat-time.svg" size={24} />
-                </span>
-                <div>
-                  <p className="text-xl font-bold text-ink">{formatDuration(minutes.total)}</p>
-                  <p className="text-xs text-muted">This month: {formatDuration(minutes.month)}</p>
-                </div>
-              </div>
+  const header = (
+    <PageHeader
+      title="My Learning"
+      description="Manage your courses, track your progress, and continue your learning journey."
+      actions={
+        <div className="flex flex-wrap gap-3">
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-2.5">
+            <Donut value={overallProgress(all)} size={56} />
+            <div>
+              <p className="text-sm font-bold text-ink">Overall Progress</p>
+              <p className="text-xs text-muted">
+                {counts.completed} of {all.length} courses completed
+              </p>
             </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-2.5">
+            <span className="grid size-11 place-items-center rounded-xl bg-accent">
+              <Icon src="/figma/icons/stat-time.svg" size={24} />
+            </span>
+            <div>
+              <p className="text-xl font-bold text-ink">{formatDuration(minutes.total)}</p>
+              <p className="text-xs font-medium text-ink">Total Learning Time</p>
+              <p className="text-[11px] text-muted">This month: {formatDuration(minutes.month)}</p>
+            </div>
+          </div>
+        </div>
+      }
+    />
+  );
+
+  if (all.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="book-open"
+          title="Kamu belum mengikuti course apa pun"
+          description="Course yang kamu ikuti akan muncul di sini lengkap dengan progresnya."
+          action={
+            <LinkButton href="/courses" variant="outline">
+              Jelajahi Courses
+            </LinkButton>
           }
         />
-      }
+      </div>
+    );
+  }
+
+  const clearHref = clearParam("/my-learning", sp);
+  const visible = tab === "all" ? list : tab === "favorites" ? list.filter((e) => e.is_favorite) : list.filter((e) => e.status === tab);
+
+  return (
+    <PageLayout
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3.5">
@@ -118,10 +142,10 @@ export default async function MyLearningPage({
           <Card className="flex flex-col gap-3.5">
             <CardHeader title="My Achievements" href="/certificates" size="md" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Achievement icon="stat-completed" tone="bg-success" value={counts.completed} label="Courses Completed" />
-              <Achievement icon="stat-time" tone="bg-accent" value={formatDuration(minutes.total)} label="Learning Time" />
-              <Achievement icon="stat-certificates" tone="bg-purple" value={certificates} label="Certificates Earned" />
-              <Achievement icon="stat-enrolled" tone="bg-primary" value={all.length} label="Courses Enrolled" />
+              <Achievement icon="award" tone="text-warning" value={counts.completed} label="Courses Completed" />
+              <Achievement icon="clock" tone="text-accent" value={formatDuration(minutes.total)} label="Learning Time" />
+              <Achievement icon="award" tone="text-purple" value={certificates} label="Certificates Earned" />
+              <Achievement icon="book-open" tone="text-primary" value={all.length} label="Courses Enrolled" />
             </div>
           </Card>
           <Card className="flex flex-col gap-3.5">
@@ -178,11 +202,21 @@ export default async function MyLearningPage({
           ]}
         />
 
-        {all.length === 0 ? (
+        {sp.q && visible.length > 0 && <SearchSummary count={visible.length} query={sp.q} clearHref={clearHref} />}
+
+        {sp.q && visible.length === 0 ? (
+          <NoResults query={sp.q} clearHref={clearHref} />
+        ) : tab === "favorites" && visible.length === 0 ? (
           <EmptyState
-            title="You haven't enrolled in any course yet"
-            description="Explore the catalog and start your first course."
-            action={<LinkButton href="/courses">Browse Courses</LinkButton>}
+            icon="bookmark"
+            title="Belum ada course favorit"
+            description="Tandai course dengan ikon bookmark agar mudah ditemukan di sini."
+            className="py-12"
+            action={
+              <LinkButton href="/courses" variant="outline">
+                Jelajahi Courses
+              </LinkButton>
+            }
           />
         ) : tab === "all" ? (
           sections.map((s) => {
@@ -198,35 +232,28 @@ export default async function MyLearningPage({
                     View All →
                   </Link>
                 </div>
-                <CourseGrid rows={rows.slice(0, 3)} />
+                <CourseGrid rows={rows.slice(0, 3)} query={sp.q} />
               </section>
             );
           })
+        ) : visible.length === 0 ? (
+          <EmptyState icon="book-open" title="Belum ada course di sini" description="Course dengan status ini akan muncul di sini." className="py-12" />
         ) : (
-          (() => {
-            const rows = tab === "favorites" ? list.filter((e) => e.is_favorite) : list.filter((e) => e.status === tab);
-            return rows.length === 0 ? (
-              <EmptyState
-                title={tab === "favorites" ? "No favorite courses yet" : "No courses found"}
-                description={tab === "favorites" ? "Tap the bookmark icon on a course to save it here." : "Try another filter or keyword."}
-              />
-            ) : (
-              <CourseGrid rows={rows} />
-            );
-          })()
+          <CourseGrid rows={visible} query={sp.q} />
         )}
       </Card>
     </PageLayout>
   );
 }
 
-function CourseGrid({ rows }: { rows: Enrollment[] }) {
+function CourseGrid({ rows, query }: { rows: Enrollment[]; query?: string }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
       {rows.map((e) => (
         <div key={e.id} className="relative">
           <CourseProgressCard
             enrollment={e}
+            query={query}
             footer={
               <p className="text-[11px] text-muted">
                 {e.status === "completed" && e.completed_at
@@ -253,16 +280,12 @@ function CourseGrid({ rows }: { rows: Enrollment[] }) {
   );
 }
 
-function Achievement({ icon, tone, value, label }: { icon: string; tone: string; value: React.ReactNode; label: string }) {
+function Achievement({ icon, tone, value, label }: { icon: LibIconName; tone: string; value: React.ReactNode; label: string }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-line p-2.5">
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone)}>
-        <Icon src={`/figma/icons/${icon}.svg`} size={18} />
-      </span>
-      <div className="min-w-0">
-        <p className="text-base font-bold text-ink">{value}</p>
-        <p className="truncate text-[11px] text-muted">{label}</p>
-      </div>
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5">
+      <LibIcon name={icon} size={20} className={tone} />
+      <p className="text-base font-bold text-ink">{value}</p>
+      <p className="text-[11px] leading-tight text-muted">{label}</p>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { isStaff, requireUser } from "@/lib/auth";
 import { TICKET_STATUS } from "@/lib/data/help";
@@ -15,8 +14,7 @@ import { TicketStatusSelect } from "./TicketStatusSelect";
 
 export const metadata: Metadata = { title: "Support Tickets" };
 
-export default async function TicketsPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const sp = await searchParams;
+export default async function TicketsPage() {
   const { user, profile } = await requireUser();
   const staff = isStaff(profile.role);
   const supabase = await createClient();
@@ -44,15 +42,14 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
         crumbs={[{ label: "Help & Support", href: "/help" }, { label: "Tickets" }]}
         banner={false}
         actions={
-          <LinkButton href="/help/tickets/new">
+          <LinkButton href="/help?ticket=1">
             <Plus className="size-4" /> New Ticket
           </LinkButton>
         }
       />
-      <Flash ok={sp.ok} />
       <Card className="flex flex-col gap-3">
         {tickets.length === 0 ? (
-          <EmptyState title="No tickets yet" description="Submit a ticket if you run into any issue." />
+          <EmptyState icon="message" title="Belum ada tiket" description="Kirim tiket jika kamu menemui kendala." className="py-12" />
         ) : (
           tickets.map((t) => (
             <div key={t.id} className="flex flex-col gap-2 rounded-xl border border-line p-4 md:flex-row md:items-start">

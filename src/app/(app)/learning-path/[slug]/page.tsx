@@ -9,6 +9,7 @@ import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
+import { ShareButton } from "@/components/ui/ShareButton";
 import { Donut, ProgressBar } from "@/components/ui/ProgressBar";
 import { requireUser } from "@/lib/auth";
 import { getEnrollments } from "@/lib/data/learner";
@@ -70,6 +71,8 @@ export default async function LearningPathDetail({ params }: { params: Promise<{
           title="Learning Path"
           description="Structured learning journey to build your skills step by step."
           crumbs={[{ label: "Learning Path", href: "/learning-path" }, { label: path.title }]}
+          plain
+          actions={<ShareButton />}
         />
       }
       aside={

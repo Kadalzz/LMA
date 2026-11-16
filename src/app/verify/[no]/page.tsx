@@ -5,7 +5,7 @@ import { LogoFull } from "@/components/ui/Logo";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Verify Certificate" };
+export const metadata: Metadata = { title: "Verifikasi Sertifikat" };
 
 export default async function VerifyPage({ params }: { params: Promise<{ no: string }> }) {
   const { no } = await params;
@@ -22,7 +22,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ no: str
       {row ? (
         <>
           <div className="flex items-center gap-2 rounded-lg bg-success-light px-4 py-3 text-sm font-semibold text-success">
-            <ShieldCheck className="size-5" /> This certificate is valid and was issued by LMA Learning Management System.
+            <ShieldCheck className="size-5" /> Sertifikat ASLI dan valid, diterbitkan oleh LMA Learning Management System.
           </div>
           <div className="w-full rounded-xl border border-line bg-white p-4">
             <CertificatePreview data={row} />
@@ -30,7 +30,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ no: str
         </>
       ) : (
         <div className="flex items-center gap-2 rounded-lg bg-danger-light px-4 py-3 text-sm font-semibold text-danger">
-          <CircleX className="size-5" /> Certificate number &quot;{decodeURIComponent(no)}&quot; was not found.
+          <CircleX className="size-5" /> Sertifikat dengan nomor &quot;{decodeURIComponent(no)}&quot; tidak ditemukan.
         </div>
       )}
     </main>

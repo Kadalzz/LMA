@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRight, Eye } from "lucide-react";
 import { Badge, categoryVariant } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { LinkButton } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -28,7 +29,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams: Pro
       <Card className="flex flex-col gap-4">
         <FilterBar placeholder="Search help articles..." selects={[{ name: "category", label: "All Categories", options: categories.map((c) => ({ value: c, label: c })) }]} />
         {list.length === 0 ? (
-          <EmptyState title="No articles found" description="Can't find what you need? Submit a support ticket." />
+          <EmptyState icon="help" title="Artikel tidak ditemukan" description="Coba kata kunci lain, atau hubungi tim support kami." action={<LinkButton href="/help?ticket=1" variant="outline">Hubungi Support</LinkButton>} />
         ) : (
           list.map((a) => (
             <Link key={a.id} href={`/help/articles/${a.slug}`} className="flex items-center gap-4 rounded-lg border border-line px-4 py-3 hover:border-primary">

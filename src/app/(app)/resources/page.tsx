@@ -1,22 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Eye, FolderOpen, Tags, Users } from "lucide-react";
+import { Download, Eye } from "lucide-react";
+import { ResourceModal } from "@/components/course/ResourceForm";
 import { CategoryDot, FileBadge } from "@/components/course/FileBadge";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, categoryVariant } from "@/components/ui/Badge";
-import { buttonClass } from "@/components/ui/Button";
+import { LinkButton, buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
+import { ConfirmSubmit } from "@/components/ui/Form";
+import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Pagination, pageParam, paginate } from "@/components/ui/Pagination";
 import { Table, Td, Th } from "@/components/ui/Table";
-import { requireUser } from "@/lib/auth";
+import { isStaff, requireUser } from "@/lib/auth";
 import { getCatalog } from "@/lib/data/courses";
 import { RESOURCE_CATEGORIES, RESOURCE_SELECT, type ResourceRow } from "@/lib/data/resources";
 import { formatBytes } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatDate } from "@/lib/utils";
+import { removeResource, saveResourceForm } from "./actions";
 
 export const metadata: Metadata = { title: "Resources" };
 
@@ -25,10 +29,11 @@ const PAGE_SIZE = 8;
 export default async function ResourcesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string; type?: string; course?: string; sort?: string; page?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; type?: string; course?: string; sort?: string; page?: string; new?: string; edit?: string }>;
 }) {
   const sp = await searchParams;
-  await requireUser();
+  const { profile } = await requireUser();
+  const staff = isStaff(profile.role);
   const supabase = await createClient();
   const [{ data }, courses] = await Promise.all([
     supabase.from("resources").select(RESOURCE_SELECT).order("created_at", { ascending: false }),
@@ -53,18 +58,70 @@ export default async function ResourcesPage({
   const page = pageParam(sp.page);
   const catHref = (c?: string) => (c ? `/resources?category=${encodeURIComponent(c)}` : "/resources");
 
+  const base = { ...sp, new: undefined, edit: undefined };
+  const clearHref = clearParam("/resources", base);
+  const closeHref = clearParam("/resources", base, "new");
+  const newHref = `/resources?${new URLSearchParams({ ...(sp.category ? { category: sp.category } : {}), new: "1" })}`;
+  const editHref = (id: string) => `/resources?${new URLSearchParams({ ...(sp.category ? { category: sp.category } : {}), edit: id })}`;
+  const editing = staff && sp.edit ? all.find((r) => r.id === sp.edit) : undefined;
+  const modal =
+    staff && (sp.new || editing) ? (
+      <ResourceModal
+        action={saveResourceForm}
+        categories={RESOURCE_CATEGORIES}
+        courses={courses}
+        closeHref={closeHref}
+        initial={
+          editing
+            ? {
+                id: editing.id,
+                title: editing.title,
+                description: editing.description,
+                category: editing.category,
+                course_id: editing.course?.id ?? null,
+                tags: editing.tags,
+                file_name: editing.file_url.split("/").pop()?.replace(/^\d+-/, "") ?? editing.title,
+                file_meta: `${formatBytes(editing.size_bytes)} · Diunggah ${formatDate(editing.created_at)}`,
+              }
+            : undefined
+        }
+      />
+    ) : null;
+  const header = <PageHeader title="Resources" description="Access learning materials, templates, guides, software, and other useful resources." />;
+
+  if (all.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="folder"
+          title="Belum ada resource"
+          description="Materi, template, dan panduan yang diunggah instruktur akan tersedia di sini."
+          action={
+            staff && (
+              <LinkButton href={newHref} variant="outline" scroll={false}>
+                Unggah Resource
+              </LinkButton>
+            )
+          }
+        />
+        {modal}
+      </div>
+    );
+  }
+
   return (
     <PageLayout
-      header={<PageHeader title="Resources" description="Access learning materials, templates, guides, software, and other useful resources." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3.5">
             <CardHeader title="Resource Overview" size="md" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Stat icon={<FolderOpen className="size-5 text-purple" />} value={all.length} label="Total Resources" />
-              <Stat icon={<Download className="size-5 text-success" />} value={downloads.toLocaleString()} label="Total Downloads" />
-              <Stat icon={<Users className="size-5 text-primary" />} value={contributors} label="Contributors" />
-              <Stat icon={<Tags className="size-5 text-accent" />} value={RESOURCE_CATEGORIES.length} label="Categories" />
+              <Stat icon="file" tone="text-purple" value={all.length} label="Total Resources" />
+              <Stat icon="download" tone="text-success" value={downloads.toLocaleString()} label="Total Downloads" />
+              <Stat icon="users" tone="text-primary" value={contributors} label="Contributors" />
+              <Stat icon="eye" tone="text-accent" value={RESOURCE_CATEGORIES.length} label="Categories" />
             </div>
           </Card>
           <Card className="flex flex-col gap-2.5">
@@ -102,16 +159,30 @@ export default async function ResourcesPage({
             <Chip key={c} href={catHref(c)} active={sp.category === c} label={c} count={all.filter((r) => r.category === c).length} />
           ))}
         </div>
-        <FilterBar
-          placeholder="Search resources..."
-          selects={[
-            { name: "type", label: "All File Types", options: types.map((t) => ({ value: t, label: t })) },
-            { name: "course", label: "All Courses", options: courses.map((c) => ({ value: c.id, label: c.title })) },
-            { name: "sort", label: "Newest First", options: [{ value: "popular", label: "Most Downloaded" }, { value: "name", label: "Name (A–Z)" }] },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <FilterBar
+              placeholder="Search resources..."
+              selects={[
+                { name: "type", label: "All File Types", options: types.map((t) => ({ value: t, label: t })) },
+                { name: "course", label: "All Courses", options: courses.map((c) => ({ value: c.id, label: c.title })) },
+                { name: "sort", label: "Newest First", options: [{ value: "popular", label: "Most Downloaded" }, { value: "name", label: "Name (A–Z)" }] },
+              ]}
+            />
+          </div>
+          {staff && (
+            <LinkButton href={newHref} scroll={false}>
+              <LibIcon name="upload" size={16} /> Unggah Resource
+            </LinkButton>
+          )}
+        </div>
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
         {list.length === 0 ? (
-          <EmptyState title="No resources found" description="Resources uploaded by instructors will appear here." />
+          sp.q ? (
+            <NoResults query={sp.q} clearHref={clearHref} />
+          ) : (
+            <EmptyState icon="folder" title="Tidak ada resource di sini" description="Coba pilih kategori atau filter lain." className="py-12" />
+          )
         ) : (
           <Table>
             <thead>
@@ -132,8 +203,14 @@ export default async function ResourcesPage({
                     <div className="flex items-center gap-3">
                       <FileBadge type={r.file_type} />
                       <div className="min-w-0">
-                        <p className="font-semibold text-ink">{r.title}</p>
-                        {r.description && <p className="line-clamp-1 text-xs text-muted">{r.description}</p>}
+                        <p className="font-semibold text-navy-dark">
+                          <Highlight text={r.title} query={sp.q} />
+                        </p>
+                        {r.description && (
+                          <p className="line-clamp-1 text-xs text-muted">
+                            <Highlight text={r.description} query={sp.q} />
+                          </p>
+                        )}
                         <div className="mt-1 flex flex-wrap gap-1">
                           {r.tags.map((t) => (
                             <span key={t} className="rounded bg-primary-light px-1.5 py-0.5 text-[10px] font-medium text-primary">
@@ -172,14 +249,35 @@ export default async function ResourcesPage({
                         </>
                       )}
                     </a>
+                    {staff && (
+                      <div className="mt-1.5 flex justify-center gap-3 text-xs">
+                        <Link href={editHref(r.id)} scroll={false} className="font-medium text-primary hover:underline">
+                          Ubah
+                        </Link>
+                        <form action={removeResource}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <input type="hidden" name="title" value={r.title} />
+                          <ConfirmSubmit
+                            variant="link"
+                            className="text-xs"
+                            title="Hapus resource ini?"
+                            message={`"${r.title}" akan dihapus dan tidak bisa diunduh lagi oleh peserta.`}
+                            confirmLabel="Ya, Hapus Resource"
+                          >
+                            Hapus
+                          </ConfirmSubmit>
+                        </form>
+                      </div>
+                    )}
                   </Td>
                 </tr>
               ))}
             </tbody>
           </Table>
         )}
-        <Pagination page={page} pageSize={PAGE_SIZE} total={list.length} basePath="/resources" params={sp} noun="resources" />
+        <Pagination page={page} pageSize={PAGE_SIZE} total={list.length} basePath="/resources" params={base} noun="resources" />
       </Card>
+      {modal}
     </PageLayout>
   );
 }
@@ -199,14 +297,12 @@ function Chip({ href, active, label, count }: { href: string; active: boolean; l
   );
 }
 
-function Stat({ icon, value, label }: { icon: React.ReactNode; value: React.ReactNode; label: string }) {
+function Stat({ icon, tone, value, label }: { icon: LibIconName; tone: string; value: React.ReactNode; label: string }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-line p-2.5">
-      {icon}
-      <div>
-        <p className="text-lg font-bold text-ink">{value}</p>
-        <p className="text-[11px] text-muted">{label}</p>
-      </div>
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5">
+      <LibIcon name={icon} size={20} className={tone} />
+      <p className="text-lg font-bold text-ink">{value}</p>
+      <p className="text-[11px] text-muted">{label}</p>
     </div>
   );
 }

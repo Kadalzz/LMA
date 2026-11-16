@@ -5,8 +5,10 @@ import { MiniCalendar } from "@/components/learner/MiniCalendar";
 import { ScheduleRow, dayKey, scheduleSubtitle } from "@/components/learner/widgets";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
+import { EmptyPanel, EmptyState } from "@/components/ui/EmptyState";
+import { EventModal } from "@/components/learner/EventForm";
+import { createClient } from "@/lib/supabase/server";
+import { deleteEvent, saveEvent } from "./actions";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { requireUser } from "@/lib/auth";
 import { courseIdsOf, getEnrollments, getSchedule, type ScheduleItem, type ScheduleKind } from "@/lib/data/learner";
@@ -26,7 +28,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; type?: ScheduleKind; view?: string; ok?: string }>;
+  searchParams: Promise<{ month?: string; type?: ScheduleKind; view?: string; new?: string; edit?: string }>;
 }) {
   const sp = await searchParams;
   const { user } = await requireUser();
@@ -56,16 +58,56 @@ export default async function CalendarPage({
   };
   const href = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ month: sp.month, type: sp.type, view: sp.view, ...patch })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ month: sp.month, type: sp.type, view: sp.view, ...patch } as Record<string, string | undefined>)) if (v) p.set(k, v);
     return `/calendar?${p.toString()}`;
   };
   const label = first.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const supabase = await createClient();
+  const { data: editing } = sp.edit
+    ? await supabase.from("calendar_events").select("id, title, description, type, starts_at, ends_at").eq("id", sp.edit).eq("user_id", user.id).maybeSingle()
+    : { data: null };
+  const closeHref = href({ new: undefined, edit: undefined });
+  const modal =
+    sp.new || editing ? (
+      <EventModal
+        action={saveEvent}
+        deleteAction={deleteEvent}
+        initial={editing ?? undefined}
+        defaultDate={todayKey.slice(0, 7) === `${y}-${String(m).padStart(2, "0")}` ? todayKey : `${y}-${String(m).padStart(2, "0")}-01`}
+        closeHref={closeHref}
+      />
+    ) : null;
+  const header = <PageHeader title="Calendar" description="View your learning schedule including live sessions, deadlines, and important events." />;
+
+  if (items.length === 0 && !sp.type) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="calendar"
+          title="Tidak ada jadwal bulan ini"
+          description="Sesi live, deadline tugas, dan quiz akan otomatis muncul di kalender."
+          action={
+            <>
+              <LinkButton href={href({ new: "1" })} variant="outline" scroll={false}>
+                + Tambah Event
+              </LinkButton>
+              <LinkButton href={href({ month: monthKey(1) })} variant="ghost">
+                Bulan berikutnya →
+              </LinkButton>
+            </>
+          }
+        />
+        {modal}
+      </div>
+    );
+  }
   const lead = first.getUTCDay();
   const cells = Array.from({ length: Math.ceil((lead + daysInMonth) / 7) * 7 }, (_, i) => i - lead + 1);
 
   return (
     <PageLayout
-      header={<PageHeader title="Calendar" description="View your learning schedule including live sessions, deadlines, and important events." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3">
@@ -92,7 +134,6 @@ export default async function CalendarPage({
         </>
       }
     >
-      <Flash ok={sp.ok} />
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Chip href={href({ type: undefined })} active={!sp.type} className="bg-primary text-white">
@@ -103,7 +144,7 @@ export default async function CalendarPage({
               {KIND[k].label}
             </Chip>
           ))}
-          <LinkButton href="/calendar/new" variant="outline" className="ml-auto">
+          <LinkButton href={href({ new: "1" })} scroll={false} variant="outline" className="ml-auto">
             <Plus className="size-4" /> Add to Calendar
           </LinkButton>
         </div>
@@ -130,7 +171,7 @@ export default async function CalendarPage({
 
         {sp.view === "list" ? (
           visible.length === 0 ? (
-            <EmptyState title="No events this month" />
+            <EmptyState icon="calendar" title="Tidak ada jadwal di filter ini" description="Coba pilih tipe event lain." className="py-12" />
           ) : (
             <div className="flex flex-col gap-4">
               {[...byDay.entries()].map(([day, list]) => (
@@ -140,7 +181,7 @@ export default async function CalendarPage({
                   </p>
                   <div className="flex flex-col gap-2">
                     {list.map((i) => (
-                      <Link key={`${i.kind}-${i.id}`} href={i.kind === "event" ? `/calendar/${i.id}` : i.href} className={cn("flex items-center justify-between rounded-lg px-3 py-2.5", KIND[i.kind].cell)}>
+                      <Link key={`${i.kind}-${i.id}`} href={i.kind === "event" ? href({ edit: i.id }) : i.href} className={cn("flex items-center justify-between rounded-lg px-3 py-2.5", KIND[i.kind].cell)}>
                         <span className="text-[13px] font-semibold">{i.title}</span>
                         <span className="text-xs">
                           {KIND[i.kind].label} · {scheduleSubtitle(i)}
@@ -181,7 +222,7 @@ export default async function CalendarPage({
                           {events.slice(0, 2).map((e) => (
                             <Link
                               key={`${e.kind}-${e.id}`}
-                              href={e.kind === "event" ? `/calendar/${e.id}` : e.href}
+                              href={e.kind === "event" ? href({ edit: e.id }) : e.href}
                               className={cn("rounded-md px-1.5 py-1 text-[11px] leading-tight", KIND[e.kind].cell)}
                             >
                               <span className="font-semibold">{e.kind === "live" || e.kind === "event" ? `${formatTime(e.date)} ` : ""}</span>
@@ -203,6 +244,7 @@ export default async function CalendarPage({
           </div>
         )}
       </Card>
+      {modal}
     </PageLayout>
   );
 }

@@ -1,35 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, FileQuestion, ListChecks, Repeat, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
 import { SubmitButton } from "@/components/ui/Form";
+import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
-import { Table, Td, Th } from "@/components/ui/Table";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTime } from "@/lib/utils";
+import { cn, formatDate, formatTime } from "@/lib/utils";
 import { startQuiz } from "../actions";
 
 export const metadata: Metadata = { title: "Quiz" };
 
-export default async function QuizIntro({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
-}) {
+const RULES = [
+  "Timer berjalan saat kamu menekan Mulai Quiz dan tidak bisa dijeda.",
+  "Jawaban tersimpan otomatis. Kamu bisa kembali ke soal sebelumnya.",
+  "Quiz otomatis dikumpulkan saat waktu habis.",
+  "Nilai tertinggi dari semua percobaan yang dihitung.",
+];
+
+export default async function QuizIntro({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   const { user } = await requireUser();
   const supabase = await createClient();
   const [{ data: quiz }, { data: attempts }] = await Promise.all([
     supabase
       .from("quizzes")
-      .select("id, title, description, time_limit_minutes, passing_score, due_at, course:courses(title, slug), questions:quiz_questions(count)")
+      .select("id, title, description, time_limit_minutes, passing_score, due_at, course:courses(title, slug, category:categories(name)), questions:quiz_questions(count)")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -40,114 +39,105 @@ export default async function QuizIntro({
       .order("started_at", { ascending: false }),
   ]);
   if (!quiz) notFound();
-  const course = quiz.course as unknown as { title: string; slug: string } | null;
+  const course = quiz.course as unknown as { title: string; slug: string; category: { name: string } | null } | null;
   const total = (quiz.questions as unknown as { count: number }[])[0]?.count ?? 0;
-  const open = (attempts ?? []).find((a) => !a.submitted_at);
+  const list = attempts ?? [];
+  const open = list.find((a) => !a.submitted_at);
 
   return (
     <PageLayout
-      header={<PageHeader title={quiz.title} crumbs={[{ label: "Quizzes", href: "/quizzes" }, { label: quiz.title }]} banner={false} />}
+      header={<PageHeader title="Quiz" description="Baca petunjuk sebelum mulai mengerjakan." crumbs={[{ label: "Quizzes", href: "/quizzes" }, { label: quiz.title }]} />}
       aside={
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Rules" size="md" />
-          <ul className="flex list-disc flex-col gap-2 pl-4 text-[13px] text-ink">
-            <li>The timer starts when you begin and keeps running if you leave.</li>
-            <li>Your answers are saved automatically.</li>
-            <li>The quiz is submitted automatically when time runs out.</li>
-            <li>You can retake the quiz; your best score counts.</li>
-          </ul>
-        </Card>
+        <>
+          <Card className="flex flex-col gap-3">
+            <CardHeader title="Riwayat Percobaan" size="md" />
+            {list.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-4">
+                <span className="grid size-9 place-items-center rounded-full bg-primary-light text-primary">
+                  <LibIcon name="clock" size={18} />
+                </span>
+                <p className="text-xs text-muted">Belum ada percobaan</p>
+              </div>
+            ) : (
+              list.map((a, i) => (
+                <Link
+                  key={a.id}
+                  href={a.submitted_at ? `/quizzes/${quiz.id}/result/${a.id}` : `/quizzes/${quiz.id}/take/${a.id}`}
+                  className="flex items-center justify-between gap-2 rounded-lg p-1 hover:bg-canvas"
+                >
+                  <div>
+                    <p className="text-[13px] font-medium text-navy-dark">Percobaan {list.length - i}</p>
+                    <p className="text-xs text-muted">
+                      {formatDate(a.started_at)}, {formatTime(a.started_at)}
+                    </p>
+                  </div>
+                  {a.submitted_at ? (
+                    <Badge variant={a.passed ? "green" : "red"}>{Math.round(Number(a.score))} / 100</Badge>
+                  ) : (
+                    <Badge variant="blue">Berjalan</Badge>
+                  )}
+                </Link>
+              ))
+            )}
+          </Card>
+          <Card className="flex flex-1 flex-col gap-2 border-accent-light bg-accent-light">
+            <p className="text-[13.5px] font-bold text-navy-dark">Tips</p>
+            <p className="text-xs text-ink">Baca setiap soal dengan teliti. Kerjakan soal yang mudah terlebih dahulu, lalu kembali ke soal yang ditandai ragu-ragu.</p>
+          </Card>
+        </>
       }
     >
-      <Flash ok={sp.ok} error={sp.error} />
-      <Card className="flex flex-col gap-4">
-        {course && (
-          <Link href={`/courses/${course.slug}`} className="text-[13px] font-medium text-primary hover:underline">
-            {course.title}
-          </Link>
-        )}
-        {quiz.description && <p className="text-sm text-muted">{quiz.description}</p>}
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Stat icon={<FileQuestion className="size-5 text-primary" />} label="Questions" value={total} />
-          <Stat icon={<Clock className="size-5 text-accent" />} label="Time limit" value={`${quiz.time_limit_minutes} min`} />
-          <Stat icon={<Trophy className="size-5 text-success" />} label="Passing score" value={`${quiz.passing_score}%`} />
-          <Stat icon={<ListChecks className="size-5 text-purple" />} label="Due" value={quiz.due_at ? formatDate(quiz.due_at) : "-"} />
+      <Card className="flex flex-1 flex-col gap-4">
+        <div className="flex flex-wrap gap-2">
+          {course?.category && <Badge variant="blue">{course.category.name}</Badge>}
+          {course && <Badge variant="gray">{course.title}</Badge>}
+        </div>
+        <h2 className="text-2xl font-bold text-navy-dark">{quiz.title}</h2>
+        {quiz.description && <p className="text-[13px] text-muted">{quiz.description}</p>}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat icon="file" tone="bg-primary-light text-primary" label="Jumlah Soal" value={`${total} soal`} />
+          <Stat icon="clock" tone="bg-accent-light text-accent" label="Durasi" value={`${quiz.time_limit_minutes} menit`} />
+          <Stat icon="star" tone="bg-success-light text-success" label="Nilai Lulus" value={`${quiz.passing_score} / 100`} />
+          <Stat icon="reset" tone="bg-purple-light text-purple" label="Percobaan" value={`${list.filter((a) => a.submitted_at).length} selesai`} />
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[15px] font-bold text-navy-dark">Peraturan</p>
+          {RULES.map((r) => (
+            <p key={r} className="flex items-center gap-2 text-[13px] text-ink">
+              <span className="grid size-4 shrink-0 place-items-center rounded bg-primary-light text-primary">
+                <LibIcon name="check" size={10} />
+              </span>
+              {r}
+            </p>
+          ))}
         </div>
         {total === 0 ? (
-          <p className="text-sm text-muted">This quiz has no questions yet.</p>
+          <p className="text-sm text-muted">Quiz ini belum memiliki soal.</p>
         ) : (
-          <form action={startQuiz}>
+          <form action={startQuiz} className="flex gap-2.5">
             <input type="hidden" name="quiz_id" value={quiz.id} />
-            <SubmitButton size="lg" pendingText="Preparing...">
-              {open ? "Continue Quiz" : (attempts ?? []).length ? (
-                <>
-                  <Repeat className="size-4" /> Retake Quiz
-                </>
-              ) : (
-                "Start Quiz"
-              )}
+            <SubmitButton className="h-10" pendingText="Menyiapkan...">
+              {open ? "Lanjutkan Quiz" : list.length ? "Ulangi Quiz" : "Mulai Quiz"}
             </SubmitButton>
+            <LinkButton href="/quizzes" variant="outline" className="h-10">
+              Kembali
+            </LinkButton>
           </form>
-        )}
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <CardHeader title="Your Attempts" />
-        {(attempts ?? []).length === 0 ? (
-          <p className="text-[13px] text-muted">You haven&apos;t attempted this quiz yet.</p>
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Started</Th>
-                <Th>Submitted</Th>
-                <Th>Score</Th>
-                <Th>Result</Th>
-                <Th />
-              </tr>
-            </thead>
-            <tbody>
-              {(attempts ?? []).map((a) => (
-                <tr key={a.id}>
-                  <Td>
-                    {formatDate(a.started_at)} {formatTime(a.started_at)}
-                  </Td>
-                  <Td>{a.submitted_at ? `${formatDate(a.submitted_at)} ${formatTime(a.submitted_at)}` : "-"}</Td>
-                  <Td>{a.score !== null ? `${Math.round(Number(a.score))} / 100` : "-"}</Td>
-                  <Td>
-                    {a.submitted_at ? (
-                      <Badge variant={a.passed ? "green" : "red"}>{a.passed ? "Passed" : "Not passed"}</Badge>
-                    ) : (
-                      <Badge variant="blue">In progress</Badge>
-                    )}
-                  </Td>
-                  <Td className="text-right">
-                    {a.submitted_at ? (
-                      <Link href={`/quizzes/${quiz.id}/result/${a.id}`} className="font-medium text-primary hover:underline">
-                        Review
-                      </Link>
-                    ) : (
-                      <Link href={`/quizzes/${quiz.id}/take/${a.id}`} className="font-medium text-primary hover:underline">
-                        Continue
-                      </Link>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
         )}
       </Card>
     </PageLayout>
   );
 }
 
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
+function Stat({ icon, tone, label, value }: { icon: LibIconName; tone: string; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-line p-3">
-      {icon}
+    <div className="flex items-center gap-3 rounded-lg bg-canvas p-3">
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone)}>
+        <LibIcon name={icon} size={18} />
+      </span>
       <div>
         <p className="text-xs text-muted">{label}</p>
-        <p className="text-[15px] font-bold text-ink">{value}</p>
+        <p className="text-[13.5px] font-bold text-navy-dark">{value}</p>
       </div>
     </div>
   );

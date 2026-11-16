@@ -1,32 +1,25 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bookmark, CheckCircle2, Eye, MessageSquare, Pencil } from "lucide-react";
-import { Tag, TypeBadge, type DiscussionType } from "@/components/discussion/shared";
+import { Tag, TypeBadge, DISCUSSION_TYPE, type DiscussionType } from "@/components/discussion/shared";
 import { Avatar } from "@/components/ui/Avatar";
-import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
-import { ConfirmSubmit, SubmitButton, TextareaField } from "@/components/ui/Form";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { ConfirmSubmit, SubmitButton } from "@/components/ui/Form";
+import { LibIcon } from "@/components/ui/Icon";
+import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
+import { ShareButton } from "@/components/ui/ShareButton";
 import { isStaff, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type Role } from "@/lib/types";
-import { cn, relativeTime } from "@/lib/utils";
+import { cn, formatDate, formatTime, relativeTime } from "@/lib/utils";
 import { addReply, deleteDiscussion, deleteReply, toggleBookmark, toggleResolved } from "../actions";
 
-export const metadata: Metadata = { title: "Discussion" };
+export const metadata: Metadata = { title: "Discussion Detail" };
 
 type Person = { id: string; full_name: string; avatar_url: string | null; role: Role } | null;
 
-export default async function DiscussionDetail({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
-}) {
+export default async function DiscussionDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   const { user, profile } = await requireUser();
   const supabase = await createClient();
   await supabase.rpc("increment_discussion_view", { p_id: id });
@@ -48,117 +41,176 @@ export default async function DiscussionDetail({
   const course = d.course as unknown as { title: string; slug: string } | null;
   const canManage = author?.id === user.id || isStaff(profile.role);
   const list = (replies ?? []) as unknown as { id: string; body: string; created_at: string; author: Person }[];
+  const people = [...new Map([author, ...list.map((r) => r.author)].filter(Boolean).map((p) => [p!.id, p!])).values()];
+  const status = d.is_resolved ? "Selesai" : list.length ? "Terjawab" : "Belum dijawab";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <PageHeader
-        title={d.title}
-        crumbs={[{ label: "Discussion", href: "/discussion" }, { label: d.title }]}
-        banner={false}
-        actions={
-          <>
-            <form action={toggleBookmark}>
+    <PageLayout
+      header={
+        <PageHeader
+          title="Discussion Detail"
+          description="Ikuti diskusi dan bantu jawab pertanyaan peserta lain."
+          crumbs={[{ label: "Discussion", href: "/discussion" }, { label: d.title }]}
+        />
+      }
+      aside={
+        <>
+          <Card className="flex flex-col gap-2.5">
+            <CardHeader title="Info Diskusi" size="md" />
+            <Info label="Dibuat" value={`${formatDate(d.created_at)}, ${formatTime(d.created_at)}`} />
+            <Info label="Course" value={course?.title ?? "Umum"} />
+            <Info label="Kategori" value={DISCUSSION_TYPE[d.type as DiscussionType]?.label ?? d.type} />
+            <Info label="Status" value={status} />
+            <form action={toggleBookmark} className="pt-1">
               <input type="hidden" name="id" value={d.id} />
               <input type="hidden" name="value" value={String(!mark)} />
-              <SubmitButton variant="outline" pendingText="...">
-                <Bookmark className={cn("size-4", mark && "fill-current")} /> {mark ? "Bookmarked" : "Bookmark"}
+              <SubmitButton variant="outline" className="h-10 w-full" pendingText="...">
+                {mark ? "Berhenti Mengikuti" : "Ikuti Diskusi"}
               </SubmitButton>
             </form>
             {canManage && (
               <form action={toggleResolved}>
                 <input type="hidden" name="id" value={d.id} />
                 <input type="hidden" name="value" value={String(!d.is_resolved)} />
-                <SubmitButton variant={d.is_resolved ? "soft" : "primary"} pendingText="...">
-                  <CheckCircle2 className="size-4" /> {d.is_resolved ? "Reopen" : "Mark as Resolved"}
+                <SubmitButton variant={d.is_resolved ? "soft" : "success"} className="h-10 w-full" pendingText="...">
+                  {d.is_resolved ? "Buka Kembali" : "Tandai Selesai"}
                 </SubmitButton>
               </form>
             )}
-          </>
-        }
-      />
-      <Flash ok={sp.ok} error={sp.error} />
-      <Card className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <Avatar name={author?.full_name ?? "?"} src={author?.avatar_url} className="size-11 text-sm" />
+          </Card>
+          <Card className="flex flex-col gap-3">
+            <CardHeader title="Peserta Diskusi" size="md" />
+            <div className="flex -space-x-1.5">
+              {people.slice(0, 8).map((p) => (
+                <Avatar key={p.id} name={p.full_name} src={p.avatar_url} className="size-8 text-[10px] ring-2 ring-white" />
+              ))}
+            </div>
+            <p className="text-xs text-muted">{people.length} orang ikut berdiskusi</p>
+          </Card>
+        </>
+      }
+    >
+      <Card className="flex flex-col gap-3.5">
+        <div className="flex items-center gap-3">
+          <Avatar name={author?.full_name ?? "?"} src={author?.avatar_url} className="size-9 text-xs" />
           <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-semibold text-ink">{author?.full_name}</p>
+            <p className="text-[13px] font-semibold text-navy-dark">{author?.full_name}</p>
             <p className="text-xs text-muted">
               {author && ROLE_LABEL[author.role]} · {relativeTime(d.created_at)}
+              {course && ` · ${course.title}`}
             </p>
           </div>
           <TypeBadge type={d.type as DiscussionType} />
-          {d.is_resolved && (
-            <span className="flex items-center gap-1 rounded-md bg-success-light px-2 py-1 text-xs font-semibold text-success">
-              <CheckCircle2 className="size-3.5" /> Resolved
+        </div>
+        <h2 className="text-xl font-bold text-navy-dark">{d.title}</h2>
+        <p className="whitespace-pre-line text-[13px] leading-6 text-ink">{d.body}</p>
+        {(d.tags as string[]).length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {(d.tags as string[]).map((t) => (
+              <Tag key={t}>{t}</Tag>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-xs text-muted">
+          <span className="flex items-center gap-1">
+            <LibIcon name="message" size={14} /> {list.length} Jawaban
+          </span>
+          <span className="flex items-center gap-1">
+            <LibIcon name="eye" size={14} /> {d.view_count + 1} Dilihat
+          </span>
+          <form action={toggleBookmark}>
+            <input type="hidden" name="id" value={d.id} />
+            <input type="hidden" name="value" value={String(!mark)} />
+            <button className={cn("flex items-center gap-1 hover:text-primary", mark && "text-primary")}>
+              <LibIcon name="bookmark" size={14} /> {mark ? "Tersimpan" : "Simpan"}
+            </button>
+          </form>
+          <ShareButton className="h-auto border-0 bg-transparent px-0 text-xs font-normal text-muted" />
+          {canManage && (
+            <span className="ml-auto flex items-center gap-4">
+              <Link href={`/discussion?edit=${d.id}`} className="flex items-center gap-1 font-medium text-primary hover:underline">
+                <LibIcon name="edit" size={14} /> Ubah
+              </Link>
+              <form action={deleteDiscussion}>
+                <input type="hidden" name="id" value={d.id} />
+                <input type="hidden" name="title" value={d.title} />
+                <ConfirmSubmit
+                  variant="link"
+                  className="text-xs"
+                  title="Hapus diskusi ini?"
+                  message={`"${d.title}" beserta ${list.length} komentarnya akan dihapus permanen.`}
+                  confirmLabel="Ya, Hapus Diskusi"
+                >
+                  Hapus
+                </ConfirmSubmit>
+              </form>
             </span>
           )}
         </div>
-        <p className="whitespace-pre-line text-sm leading-7 text-ink">{d.body}</p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {course && <Tag>{course.title}</Tag>}
-          {(d.tags as string[]).map((t) => (
-            <Tag key={t}>{t}</Tag>
-          ))}
-          <span className="ml-auto flex items-center gap-4 text-xs text-muted">
-            <span className="flex items-center gap-1">
-              <Eye className="size-3.5" /> {d.view_count + 1} views
-            </span>
-            <span className="flex items-center gap-1">
-              <MessageSquare className="size-3.5" /> {list.length} replies
-            </span>
-          </span>
-        </div>
-        {canManage && (
-          <div className="flex items-center gap-4 border-t border-line pt-3">
-            <LinkButton href={`/discussion/${d.id}/edit`} variant="ghost" size="sm">
-              <Pencil className="size-3.5" /> Edit
-            </LinkButton>
-            <form action={deleteDiscussion}>
-              <input type="hidden" name="id" value={d.id} />
-              <ConfirmSubmit variant="link" message="Delete this discussion and all of its replies?">
-                Delete
-              </ConfirmSubmit>
-            </form>
-          </div>
-        )}
       </Card>
 
-      <Card className="flex flex-col gap-4" >
-        <span id="replies" />
-        <CardHeader title={`Replies (${list.length})`} />
-        {list.length === 0 && <p className="text-[13px] text-muted">No replies yet. Be the first to help!</p>}
-        {list.map((r) => (
-          <div key={r.id} className="flex gap-3 border-b border-line pb-4 last:border-0">
-            <Avatar name={r.author?.full_name ?? "?"} src={r.author?.avatar_url} className="size-9 text-xs" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px]">
-                <b className="text-ink">{r.author?.full_name}</b>
-                {r.author && r.author.role !== "learner" && (
-                  <span className="ml-2 rounded bg-primary-light px-1.5 py-0.5 text-[10px] font-semibold text-primary">{ROLE_LABEL[r.author.role]}</span>
+      <Card id="replies" className="flex scroll-mt-24 flex-col gap-3">
+        <CardHeader title={`${list.length} Jawaban`} />
+        {list.length === 0 && <p className="text-[13px] text-muted">Belum ada jawaban. Jadilah yang pertama membantu!</p>}
+        {list.map((r) => {
+          const staff = r.author && r.author.role !== "learner";
+          return (
+            <div key={r.id} className={cn("flex gap-3 rounded-lg border p-3", staff ? "border-success/40 bg-success-light" : "border-line")}>
+              <Avatar name={r.author?.full_name ?? "?"} src={r.author?.avatar_url} className="size-8 text-[10px]" />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <b className="text-navy-dark">{r.author?.full_name}</b>
+                  {r.author && (
+                    <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", staff ? "bg-accent-light text-accent" : "bg-canvas text-muted")}>
+                      {ROLE_LABEL[r.author.role]}
+                    </span>
+                  )}
+                  <span className="text-xs text-muted">{relativeTime(r.created_at)}</span>
+                </p>
+                <p className="mt-1 whitespace-pre-line text-[13px] text-ink">{r.body}</p>
+                {(r.author?.id === user.id || isStaff(profile.role)) && (
+                  <form action={deleteReply} className="mt-1">
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="discussion_id" value={d.id} />
+                    <ConfirmSubmit variant="link" className="text-xs" title="Hapus jawaban ini?" message="Jawaban yang dihapus tidak bisa dikembalikan.">
+                      Hapus
+                    </ConfirmSubmit>
+                  </form>
                 )}
-                <span className="ml-2 text-xs text-muted">{relativeTime(r.created_at)}</span>
-              </p>
-              <p className="mt-1 whitespace-pre-line text-sm text-ink">{r.body}</p>
-              {(r.author?.id === user.id || isStaff(profile.role)) && (
-                <form action={deleteReply} className="mt-1">
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="discussion_id" value={d.id} />
-                  <ConfirmSubmit variant="link" message="Delete this reply?" className="text-xs">
-                    Delete
-                  </ConfirmSubmit>
-                </form>
-              )}
+              </div>
             </div>
+          );
+        })}
+        <form action={addReply} className="flex gap-3 pt-2">
+          <Avatar name={profile.full_name} src={profile.avatar_url} className="size-8 text-[10px]" />
+          <div className="flex flex-1 flex-col gap-2">
+            <input type="hidden" name="discussion_id" value={d.id} />
+            <label className="text-[13px] font-medium text-ink" htmlFor="reply-body">
+              Tulis jawaban
+            </label>
+            <textarea
+              id="reply-body"
+              name="body"
+              required
+              rows={4}
+              placeholder="Bagikan jawaban atau pengalamanmu..."
+              className="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[13px] text-ink outline-none placeholder:text-muted focus:border-primary"
+            />
+            <SubmitButton className="h-10 self-end" pendingText="Mengirim...">
+              Kirim Jawaban
+            </SubmitButton>
           </div>
-        ))}
-        <form action={addReply} className="flex flex-col gap-3 border-t border-line pt-4">
-          <input type="hidden" name="discussion_id" value={d.id} />
-          <TextareaField label="Your reply" name="body" required rows={4} placeholder="Write a helpful reply..." />
-          <SubmitButton className="self-end" pendingText="Posting...">
-            Post Reply
-          </SubmitButton>
         </form>
       </Card>
+    </PageLayout>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3 text-xs">
+      <span className="text-muted">{label}</span>
+      <span className="text-right font-semibold text-ink">{value}</span>
     </div>
   );
 }

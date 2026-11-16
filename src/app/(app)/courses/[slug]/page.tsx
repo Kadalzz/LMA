@@ -8,10 +8,10 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, SubmitButton } from "@/components/ui/Form";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Donut } from "@/components/ui/ProgressBar";
+import { LibIcon } from "@/components/ui/Icon";
 import { requireUser } from "@/lib/auth";
 import { flattenLessons, getCourseBySlug, getEnrollmentCounts } from "@/lib/data/courses";
 import { createClient } from "@/lib/supabase/server";
@@ -26,15 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 const LESSON_ICON = { video: PlayCircle, pdf: FileText, text: FileText, file: FileText };
 
-export default async function CourseDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
-}) {
+export default async function CourseDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const sp = await searchParams;
   const { user } = await requireUser();
   const course = await getCourseBySlug(slug);
   if (!course) notFound();
@@ -59,16 +52,9 @@ export default async function CourseDetailPage({
     <PageLayout
       header={
         <PageHeader
-          title={course.title}
+          title="Course Detail"
+          description="Pelajari detail course sebelum mulai belajar."
           crumbs={[{ label: "Courses", href: "/courses" }, { label: course.title }]}
-          banner={false}
-          actions={
-            enrollment && nextLesson ? (
-              <LinkButton href={`/courses/${course.slug}/lessons/${nextLesson.id}`} size="lg">
-                <PlayCircle className="size-4" /> {pct > 0 ? "Continue Learning" : "Start Learning"}
-              </LinkButton>
-            ) : undefined
-          }
         />
       }
       aside={
@@ -93,49 +79,69 @@ export default async function CourseDetailPage({
                 )}
                 <form action={unenroll}>
                   <input type="hidden" name="course_id" value={course.id} />
-                  <ConfirmSubmit variant="link" message="Leave this course? Your progress will be kept until you re-enroll.">
+                  <ConfirmSubmit variant="link" title="Keluar dari course ini?" message="Progres kamu tetap tersimpan sampai kamu mendaftar lagi." confirmLabel="Ya, Keluar">
                     Leave course
                   </ConfirmSubmit>
                 </form>
               </>
             ) : (
               <>
-                <CardHeader title="Enroll in this course" size="md" />
-                <p className="text-[13px] text-muted">Get access to every module, assignment and quiz, and earn a certificate when you finish.</p>
-                <form action={enroll}>
-                  <input type="hidden" name="course_id" value={course.id} />
-                  <input type="hidden" name="slug" value={course.slug} />
-                  <SubmitButton size="lg" className="w-full" pendingText="Enrolling...">
-                    Enroll Now
-                  </SubmitButton>
-                </form>
+                <CardHeader title="Course ini termasuk" size="md" />
+                {[
+                  { icon: "video" as const, text: `${lessons.filter((l) => l.type === "video").length} video pembelajaran` },
+                  { icon: "download" as const, text: `${lessons.filter((l) => l.type !== "video").length} materi & file latihan` },
+                  { icon: "check-square" as const, text: `${(quizzes ?? []).length} quiz & ${(assignments ?? []).length} tugas` },
+                  { icon: "message" as const, text: "Forum diskusi dengan instruktur" },
+                  { icon: "award" as const, text: "Sertifikat penyelesaian" },
+                ].map((f) => (
+                  <div key={f.text} className="flex items-center gap-3 text-[13px] text-ink">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary-light text-primary">
+                      <LibIcon name={f.icon} size={14} />
+                    </span>
+                    {f.text}
+                  </div>
+                ))}
               </>
             )}
           </Card>
-          <Card className="flex flex-col gap-3">
-            <CardHeader title="Assignments" href="/assignments" size="md" />
-            {(assignments ?? []).length === 0 && <p className="text-[13px] text-muted">No assignments.</p>}
-            {(assignments ?? []).map((a) => (
-              <Link key={a.id} href={`/assignments/${a.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2.5 hover:border-primary">
-                <span className="text-[13px] font-medium text-ink">{a.title}</span>
-                {a.due_at && <span className="shrink-0 text-xs text-muted">{formatDate(a.due_at)}</span>}
-              </Link>
-            ))}
-          </Card>
-          <Card className="flex flex-col gap-3">
-            <CardHeader title="Quizzes" href="/quizzes" size="md" />
-            {(quizzes ?? []).length === 0 && <p className="text-[13px] text-muted">No quizzes.</p>}
-            {(quizzes ?? []).map((q) => (
-              <Link key={q.id} href={`/quizzes/${q.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2.5 hover:border-primary">
-                <span className="text-[13px] font-medium text-ink">{q.title}</span>
-                <span className="shrink-0 text-xs text-muted">Pass {q.passing_score}%</span>
-              </Link>
-            ))}
-          </Card>
+          {!enrollment && (
+            <Card className="flex flex-col gap-2.5 border-accent-light bg-accent-light">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-8 place-items-center rounded-lg bg-accent text-white">
+                  <LibIcon name="award" size={16} />
+                </span>
+                <p className="text-[13.5px] font-bold text-navy-dark">Dapatkan sertifikat</p>
+              </div>
+              <p className="text-xs text-ink">Selesaikan semua modul, lulus quiz, dan kumpulkan tugas untuk mendapatkan sertifikat.</p>
+            </Card>
+          )}
+          {enrollment && (
+            <>
+              <Card className="flex flex-col gap-3">
+                <CardHeader title="Assignments" href="/assignments" size="md" />
+                {(assignments ?? []).length === 0 && <p className="text-[13px] text-muted">No assignments.</p>}
+                {(assignments ?? []).map((a) => (
+                  <Link key={a.id} href={`/assignments/${a.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2.5 hover:border-primary">
+                    <span className="text-[13px] font-medium text-ink">{a.title}</span>
+                    {a.due_at && <span className="shrink-0 text-xs text-muted">{formatDate(a.due_at)}</span>}
+                  </Link>
+                ))}
+              </Card>
+              <Card className="flex flex-col gap-3">
+                <CardHeader title="Quizzes" href="/quizzes" size="md" />
+                {(quizzes ?? []).length === 0 && <p className="text-[13px] text-muted">No quizzes.</p>}
+                {(quizzes ?? []).map((q) => (
+                  <Link key={q.id} href={`/quizzes/${q.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2.5 hover:border-primary">
+                    <span className="text-[13px] font-medium text-ink">{q.title}</span>
+                    <span className="shrink-0 text-xs text-muted">Pass {q.passing_score}%</span>
+                  </Link>
+                ))}
+              </Card>
+            </>
+          )}
         </>
       }
     >
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-5 md:flex-row">
         <CourseThumbnail
           src={course.thumbnail_url}
@@ -165,12 +171,29 @@ export default async function CourseDetailPage({
               <Award className="size-4 text-muted" /> Certificate
             </span>
           </div>
-          <div className="mt-auto flex items-center gap-2.5 pt-2">
+          <div className="flex items-center gap-2.5">
             <Avatar name={course.instructor?.full_name ?? "LMA"} className="size-9 text-xs" />
             <div>
               <p className="text-[13px] font-semibold text-ink">{course.instructor?.full_name ?? "LMA Academy"}</p>
               <p className="text-xs text-muted">Instructor</p>
             </div>
+          </div>
+          <div className="mt-auto flex flex-wrap gap-2.5 pt-1">
+            {enrollment ? (
+              nextLesson && (
+                <LinkButton href={`/courses/${course.slug}/lessons/${nextLesson.id}`} className="h-10">
+                  <PlayCircle className="size-4" /> {pct > 0 ? "Lanjutkan Belajar" : "Mulai Belajar"}
+                </LinkButton>
+              )
+            ) : (
+              <form action={enroll}>
+                <input type="hidden" name="course_id" value={course.id} />
+                <input type="hidden" name="slug" value={course.slug} />
+                <SubmitButton className="h-10" pendingText="Mendaftarkan...">
+                  Enroll Sekarang
+                </SubmitButton>
+              </form>
+            )}
           </div>
         </div>
       </Card>

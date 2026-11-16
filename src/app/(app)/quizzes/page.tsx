@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Pagination, pageParam, paginate } from "@/components/ui/Pagination";
@@ -51,9 +51,31 @@ export default async function QuizzesPage({
   const page = pageParam(sp.page);
   const tabHref = (t: Tab) => (t === "all" ? "/quizzes" : `/quizzes?tab=${t}`);
 
+  const header = <PageHeader title="Quizzes" description="Test your understanding and track your progress with quizzes and assessments." />;
+
+  if (quizzes.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="check-square"
+          title="Belum ada quiz"
+          description="Quiz akan tersedia setelah kamu mengikuti course yang memiliki quiz."
+          action={
+            <LinkButton href="/courses" variant="outline">
+              Jelajahi Courses
+            </LinkButton>
+          }
+        />
+      </div>
+    );
+  }
+
+  const clearHref = clearParam("/quizzes", sp);
+
   return (
     <PageLayout
-      header={<PageHeader title="Quizzes" description="Test your understanding and track your progress with quizzes and assessments." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-4">
@@ -117,8 +139,13 @@ export default async function QuizzesPage({
           placeholder="Search quizzes..."
           selects={[{ name: "course", label: "All Courses", options: enrollments.map((e) => ({ value: e.course!.id, label: e.course!.title })) }]}
         />
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
         {list.length === 0 ? (
-          <EmptyState title="No quizzes found" description={enrollments.length === 0 ? "Enroll in a course to take its quizzes." : "Try another tab or filter."} />
+          sp.q ? (
+            <NoResults query={sp.q} clearHref={clearHref} />
+          ) : (
+            <EmptyState icon="check-square" title="Tidak ada quiz di sini" description="Coba pilih tab atau filter lain." className="py-12" />
+          )
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             {paginate(list, page, PAGE_SIZE).map((x) => (
@@ -130,7 +157,9 @@ export default async function QuizzesPage({
                   )}
                 </div>
                 <div className="flex flex-1 flex-col gap-2 p-3.5">
-                  <p className="text-[15px] font-bold text-ink">{x.title}</p>
+                  <p className="text-[15px] font-bold text-ink">
+                    <Highlight text={x.title} query={sp.q} />
+                  </p>
                   {x.description && <p className="line-clamp-2 text-xs text-muted">{x.description}</p>}
                   <ul className="flex flex-col gap-1 text-xs text-ink">
                     <li className="flex items-center gap-1.5">

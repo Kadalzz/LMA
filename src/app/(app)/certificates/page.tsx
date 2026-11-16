@@ -5,7 +5,7 @@ import { CertificatePreview } from "@/components/course/CertificatePreview";
 import { Badge, categoryVariant } from "@/components/ui/Badge";
 import { LinkButton, buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Donut } from "@/components/ui/ProgressBar";
@@ -43,9 +43,31 @@ export default async function CertificatesPage({
   const categories = [...new Map(certs.filter((c) => c.course?.category).map((c) => [c.course!.category!.slug, c.course!.category!.name])).entries()];
   const tabHref = (t: Tab) => (t === "all" ? "/certificates" : `/certificates?tab=${t}`);
 
+  const header = <PageHeader title="Certificates" description="Showcase your achievements and keep track of your learning journey." />;
+
+  if (certs.length === 0 && enrollments.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="award"
+          title="Belum ada sertifikat"
+          description="Selesaikan semua modul, quiz, dan tugas dalam sebuah course untuk mendapatkan sertifikat."
+          action={
+            <LinkButton href="/my-learning" variant="outline">
+              Lanjutkan Belajar
+            </LinkButton>
+          }
+        />
+      </div>
+    );
+  }
+
+  const clearHref = clearParam("/certificates", sp);
+
   return (
     <PageLayout
-      header={<PageHeader title="Certificates" description="Showcase your achievements and keep track of your learning journey." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-4">
@@ -143,15 +165,32 @@ export default async function CertificatesPage({
                 </div>
               </div>
             )}
+            {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
             <h2 className="text-[17px] font-bold text-ink">My Certificates</h2>
             {list.length === 0 ? (
-              <EmptyState title="No certificates yet" description="Complete a course to earn your first certificate." action={<LinkButton href="/my-learning">Go to My Learning</LinkButton>} />
+              sp.q ? (
+                <NoResults query={sp.q} clearHref={clearHref} />
+              ) : (
+                <EmptyState
+                  icon="award"
+                  title="Belum ada sertifikat"
+                  description="Selesaikan semua modul, quiz, dan tugas dalam sebuah course untuk mendapatkan sertifikat."
+                  className="py-12"
+                  action={
+                    <LinkButton href="/my-learning" variant="outline">
+                      Lanjutkan Belajar
+                    </LinkButton>
+                  }
+                />
+              )
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
                 {list.map((c) => (
                   <div key={c.id} className="flex flex-col gap-2.5 rounded-xl border border-line p-3">
                     <CertificatePreview data={toPreview(c)} compact />
-                    <p className="line-clamp-2 text-[14px] font-bold text-ink">{c.course?.title}</p>
+                    <p className="line-clamp-2 text-[14px] font-bold text-ink">
+                      <Highlight text={c.course?.title ?? ""} query={sp.q} />
+                    </p>
                     {c.course?.category && <Badge variant={categoryVariant(c.course.category.name)} className="self-start">{c.course.category.name}</Badge>}
                     <div className="flex items-center justify-between text-xs text-muted">
                       <span>{formatDate(c.issued_at)}</span>
@@ -172,7 +211,9 @@ export default async function CertificatesPage({
           </>
         ) : (
           <div className="flex flex-col gap-3">
-            {(tab === "in_progress" ? inProgress : notEarned).length === 0 && <EmptyState title="Nothing here" />}
+            {(tab === "in_progress" ? inProgress : notEarned).length === 0 && (
+              <EmptyState icon="award" title="Belum ada course di sini" description="Course dengan status ini akan muncul di sini." className="py-12" />
+            )}
             {(tab === "in_progress" ? inProgress : notEarned).map((e) => (
               <div key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
                 <div>

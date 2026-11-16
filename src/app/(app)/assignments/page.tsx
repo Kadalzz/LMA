@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { CalendarClock, CheckCircle2, ClipboardList, Hourglass, PlayCircle, Star, User, Users } from "lucide-react";
+import { ClipboardList, User, Users } from "lucide-react";
+import { SubmissionModal } from "@/components/learner/SubmissionForm";
 import { MiniCalendar } from "@/components/learner/MiniCalendar";
 import { dayKey } from "@/components/learner/widgets";
 import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
+import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
@@ -15,6 +17,7 @@ import { requireUser } from "@/lib/auth";
 import { ASSIGNMENT_STATUS, daysLeft, getMyAssignments, type AssignmentStatus } from "@/lib/data/assignments";
 import { courseIdsOf, getEnrollments } from "@/lib/data/learner";
 import { cn, formatDate, formatTime } from "@/lib/utils";
+import { submitAssignment } from "./actions";
 
 export const metadata: Metadata = { title: "Assignments" };
 
@@ -23,7 +26,7 @@ type Tab = "all" | "todo" | "in_progress" | "submitted" | "graded";
 export default async function AssignmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: Tab; q?: string; course?: string; type?: string; sort?: string }>;
+  searchParams: Promise<{ tab?: Tab; q?: string; course?: string; type?: string; sort?: string; submit?: string }>;
 }) {
   const sp = await searchParams;
   const tab: Tab = sp.tab ?? "all";
@@ -45,20 +48,45 @@ export default async function AssignmentsPage({
   const tabHref = (t: Tab) => (t === "all" ? "/assignments" : `/assignments?tab=${t}`);
   const upcoming = rows.filter((r) => r.due_at && (r.state === "todo" || r.state === "in_progress")).slice(0, 4);
 
+  const header = <PageHeader title="Assignments" description="View and manage your assignments. Submit your work and track your progress." />;
+
+  if (rows.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="clipboard"
+          title="Tidak ada tugas"
+          description="Semua tugas sudah selesai. Tugas baru dari instruktur akan muncul di sini."
+          action={
+            <LinkButton href="/my-learning" variant="outline">
+              Lihat My Learning
+            </LinkButton>
+          }
+        />
+      </div>
+    );
+  }
+
+  const clearHref = clearParam("/assignments", { ...sp, submit: undefined });
+  const editing = sp.submit ? rows.find((r) => r.id === sp.submit && r.state !== "graded") : undefined;
+  const editingFile = editing?.submission?.file_url?.split("/").pop()?.replace(/^\d+-/, "");
+  const closeHref = clearParam("/assignments", { ...sp, submit: undefined }, "submit");
+
   return (
     <PageLayout
-      header={<PageHeader title="Assignments" description="View and manage your assignments. Submit your work and track your progress." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3.5">
             <CardHeader title="Assignment Summary" size="md" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Summary icon={<ClipboardList className="size-5 text-purple" />} value={rows.length} label="Total Assignments" />
-              <Summary icon={<Hourglass className="size-5 text-danger" />} value={count("todo")} label="To Do" />
-              <Summary icon={<PlayCircle className="size-5 text-primary" />} value={count("in_progress")} label="In Progress" />
-              <Summary icon={<CheckCircle2 className="size-5 text-success" />} value={count("submitted")} label="Submitted" />
-              <Summary icon={<Star className="size-5 text-accent" />} value={count("graded")} label="Graded" />
-              <Summary icon={<CalendarClock className="size-5 text-danger" />} value={count("overdue")} label="Overdue" />
+              <Summary icon="clipboard" tone="text-purple" value={rows.length} label="Total Assignments" />
+              <Summary icon="reset" tone="text-danger" value={count("todo")} label="To Do" />
+              <Summary icon="play" tone="text-primary" value={count("in_progress")} label="In Progress" />
+              <Summary icon="check" tone="text-success" value={count("submitted")} label="Submitted" />
+              <Summary icon="star" tone="text-accent" value={count("graded")} label="Graded" />
+              <Summary icon="hourglass" tone="text-danger" value={count("overdue")} label="Overdue" />
             </div>
           </Card>
           <Card className="flex flex-col gap-3.5">
@@ -102,11 +130,13 @@ export default async function AssignmentsPage({
             { name: "sort", label: "Due Date (Nearest)", options: [{ value: "latest", label: "Due Date (Latest)" }] },
           ]}
         />
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
         {list.length === 0 ? (
-          <EmptyState
-            title="No assignments found"
-            description={enrollments.length === 0 ? "Enroll in a course to receive assignments." : "Try another tab or filter."}
-          />
+          sp.q ? (
+            <NoResults query={sp.q} clearHref={clearHref} />
+          ) : (
+            <EmptyState icon="clipboard" title="Tidak ada tugas di sini" description="Coba pilih tab atau filter lain." className="py-12" />
+          )
         ) : (
           <Table>
             <thead>
@@ -128,7 +158,9 @@ export default async function AssignmentsPage({
                       <div className="flex items-center gap-3">
                         <CourseThumbnail src={r.course?.thumbnail_url ?? null} alt={r.title} scene={sceneForCategory(r.course?.category?.slug)} className="h-11 w-16 shrink-0 rounded-md" />
                         <div className="min-w-0">
-                          <p className="font-semibold text-ink">{r.title}</p>
+                          <p className="font-semibold text-navy-dark">
+                            <Highlight text={r.title} query={sp.q} />
+                          </p>
                           {r.description && <p className="line-clamp-1 text-xs text-muted">{r.description}</p>}
                         </div>
                       </div>
@@ -162,7 +194,13 @@ export default async function AssignmentsPage({
                       )}
                     </Td>
                     <Td className="text-center">
-                      <LinkButton href={`/assignments/${r.id}`} variant={r.state === "in_progress" ? "primary" : "outline"} size="sm" className="min-w-24">
+                      <LinkButton
+                        href={r.state === "in_progress" ? `/assignments?${new URLSearchParams({ ...(sp.tab ? { tab: sp.tab } : {}), submit: r.id })}` : `/assignments/${r.id}`}
+                        scroll={false}
+                        variant={r.state === "in_progress" ? "primary" : "outline"}
+                        size="sm"
+                        className="min-w-24"
+                      >
                         {r.state === "graded" ? "View Feedback" : r.state === "in_progress" ? "Continue" : "View"}
                       </LinkButton>
                     </Td>
@@ -173,18 +211,28 @@ export default async function AssignmentsPage({
           </Table>
         )}
       </Card>
+      {editing && (
+        <SubmissionModal
+          action={submitAssignment}
+          assignmentId={editing.id}
+          back="/assignments"
+          current={editingFile ? { name: editingFile, meta: editing.submission?.submitted_at ? `Diunggah ${formatDate(editing.submission.submitted_at)}` : "Draft tersimpan" } : null}
+          note={editing.submission?.note}
+          editing={editing.state === "submitted"}
+          subtitle={`${editing.title}${editing.due_at ? ` · Due ${formatDate(editing.due_at)} ${formatTime(editing.due_at)}` : ""}`}
+          closeHref={closeHref}
+        />
+      )}
     </PageLayout>
   );
 }
 
-function Summary({ icon, value, label }: { icon: React.ReactNode; value: number; label: string }) {
+function Summary({ icon, tone, value, label }: { icon: LibIconName; tone: string; value: number; label: string }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-line p-2.5">
-      {icon}
-      <div>
-        <p className="text-lg font-bold text-ink">{value}</p>
-        <p className="text-[11px] text-muted">{label}</p>
-      </div>
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5">
+      <LibIcon name={icon} size={20} className={tone} />
+      <p className="text-lg font-bold text-ink">{value}</p>
+      <p className="text-[11px] text-muted">{label}</p>
     </div>
   );
 }
