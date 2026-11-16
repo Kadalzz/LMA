@@ -1,13 +1,21 @@
 import { cn } from "@/lib/utils";
 import { Icon } from "./Icon";
 
+const TONES = {
+  success: "bg-success",
+  primary: "bg-primary",
+  accent: "bg-accent",
+  purple: "bg-purple",
+  danger: "bg-danger",
+} as const;
+
 export function ProgressBar({
   value,
   tone = "success",
   className,
 }: {
   value: number;
-  tone?: "success" | "primary";
+  tone?: keyof typeof TONES;
   className?: string;
 }) {
   const pct = Math.max(0, Math.min(100, value));
@@ -20,16 +28,27 @@ export function ProgressBar({
       aria-valuemax={100}
     >
       <div
-        className={cn("h-full rounded", tone === "success" ? "bg-success" : "bg-primary")}
+        className={cn("h-full rounded", TONES[tone])}
         style={{ width: `${pct}%` }}
       />
     </div>
   );
 }
 
-export function Donut({ value, size = 112, color = "var(--color-primary)" }: { value: number; size?: number; color?: string }) {
+export function Donut({
+  value,
+  size = 112,
+  color = "var(--color-primary)",
+  stroke = Math.round(size * 0.107),
+  label,
+}: {
+  value: number;
+  size?: number;
+  color?: string;
+  stroke?: number;
+  label?: React.ReactNode;
+}) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
-  const stroke = Math.round(size * 0.107);
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -57,7 +76,7 @@ export function Donut({ value, size = 112, color = "var(--color-primary)" }: { v
         className="absolute inset-0 grid place-items-center font-bold text-ink"
         style={{ fontSize: Math.round(size * 0.22) }}
       >
-        {pct}%
+        {label ?? `${pct}%`}
       </span>
     </div>
   );

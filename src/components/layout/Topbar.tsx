@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Bell, LogOut, Menu, Settings, User } from "lucide-react";
-import { signOut } from "@/app/(auth)/actions";
-import { Avatar } from "@/components/ui/Avatar";
+import { Menu } from "lucide-react";
 import { Icon } from "@/components/ui/Icon";
 import { LogoFull, LogoMark } from "@/components/ui/Logo";
-import { ROLE_LABEL, type Profile } from "@/lib/types";
+import type { Profile } from "@/lib/types";
 import { NotificationBell, type NotificationItem } from "./NotificationBell";
+import { ProfileMenu } from "./ProfileMenu";
 
 export function Topbar({
   profile,
@@ -50,35 +49,7 @@ export function Topbar({
 
       <span className="hidden h-10 w-px shrink-0 bg-line sm:block" />
 
-      <details className="group relative shrink-0">
-        <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
-          <Avatar name={profile.full_name} src={profile.avatar_url} />
-          <span className="hidden flex-col gap-0.5 text-left sm:flex">
-            <span className="text-base font-bold text-ink">{profile.full_name}</span>
-            <span className="text-sm text-muted">{ROLE_LABEL[profile.role]}</span>
-          </span>
-          <Icon src="/figma/icons/chevron-down.svg" size={20} className="transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="absolute right-0 z-30 mt-3 w-56 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lg">
-          <p className="truncate border-b border-line px-4 py-2 text-xs text-muted">{profile.email}</p>
-          <Link href="/profile" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-canvas">
-            <User className="size-4" /> My Profile
-          </Link>
-          <Link href="/notifications" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-canvas">
-            <Bell className="size-4" /> Notifications
-          </Link>
-          {profile.role === "admin" && (
-            <Link href="/admin/settings" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-canvas">
-              <Settings className="size-4" /> Settings
-            </Link>
-          )}
-          <form action={signOut}>
-            <button className="flex w-full items-center gap-2 px-4 py-2 text-sm text-danger hover:bg-danger-light">
-              <LogOut className="size-4" /> Logout
-            </button>
-          </form>
-        </div>
-      </details>
+      <ProfileMenu profile={profile} />
     </header>
   );
 }

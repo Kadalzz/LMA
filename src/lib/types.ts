@@ -15,6 +15,7 @@ export interface Profile {
   role: Role;
   department: string | null;
   is_active: boolean;
+  created_at: string;
 }
 
 export interface Category {
@@ -39,6 +40,7 @@ export interface CatalogCourse extends Course {
   status: CourseStatus;
   is_featured: boolean;
   created_at: string;
+  updated_at: string;
   category: Pick<Category, "id" | "name" | "slug"> | null;
   instructor: Pick<Profile, "id" | "full_name"> | null;
   modules: { count: number }[];
