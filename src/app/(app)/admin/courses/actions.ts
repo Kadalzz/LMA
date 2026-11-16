@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { FormState } from "@/components/ui/Form";
 import { requireRole } from "@/lib/auth";
+import { flash } from "@/lib/flash";
 import { hasFile, publicUrl, uploadFile } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { fromLocalInput, slugify } from "@/lib/utils";
@@ -20,7 +22,7 @@ export async function saveCourse(fd: FormData) {
   await requireRole([...STAFF]);
   const id = str(fd, "id");
   const title = str(fd, "title");
-  if (title.length < 3) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", "Title is required.");
+  if (title.length < 3) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", "Judul wajib diisi.");
   const supabase = await createClient();
   const row: Record<string, unknown> = {
     title,
@@ -42,34 +44,82 @@ export async function saveCourse(fd: FormData) {
   const { data, error } = id
     ? await supabase.from("courses").update(row).eq("id", id).select("id").single()
     : await supabase.from("courses").insert(row).select("id").single();
-  if (error || !data) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", error?.code === "23505" ? "Slug is already used by another course." : (error?.message ?? "Failed to save."));
+  if (error || !data) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", error?.code === "23505" ? "Slug sudah dipakai course lain." : (error?.message ?? "Gagal menyimpan."));
   revalidatePath("/", "layout");
-  go(id ? `/admin/courses/${data!.id}` : `/admin/courses/${data!.id}/content`, "ok", id ? "Course saved." : "Course created. Now add modules and lessons.");
+  go(id ? `/admin/courses/${data!.id}` : `/admin/courses/${data!.id}/content`, "ok", id ? "Course berhasil diperbarui" : "Course berhasil ditambahkan");
+}
+
+export async function saveCourseForm(_prev: FormState, fd: FormData): Promise<FormState> {
+  const { user } = await requireRole([...STAFF]);
+  const id = str(fd, "id");
+  const title = str(fd, "title");
+  const fields: Record<string, string> = {};
+  if (title.length < 3) fields.title = "Judul course wajib diisi.";
+  if (!str(fd, "category_id")) fields.category_id = "Pilih kategori course.";
+  if (!str(fd, "instructor_id")) fields.instructor_id = "Pilih instructor.";
+  if (Object.keys(fields).length) return { fields, nonce: Date.now() };
+
+  const row: Record<string, unknown> = {
+    title,
+    description: opt(fd, "description"),
+    category_id: str(fd, "category_id"),
+    instructor_id: str(fd, "instructor_id") || user.id,
+    level: str(fd, "level") || "beginner",
+    type: str(fd, "type") || "self_paced",
+  };
+  if (!id) Object.assign(row, { slug: `${slugify(title)}-${Date.now().toString(36)}`, status: "draft" });
+  const failed: FormState = {
+    error: "Data belum tersimpan karena koneksi terputus. Isian kamu tetap aman.",
+    toast: { title: "Gagal menyimpan course", message: "Koneksi ke server terputus. Isian kamu tidak hilang, silakan coba lagi." },
+    nonce: Date.now(),
+  };
+  const thumb = fd.get("thumbnail");
+  if (hasFile(thumb)) {
+    try {
+      row.thumbnail_url = await publicUrl("thumbnails", await uploadFile("thumbnails", "courses", thumb));
+    } catch {
+      return failed;
+    }
+  }
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("courses").update(row).eq("id", id) : await supabase.from("courses").insert(row);
+  if (error) return failed;
+  revalidatePath("/", "layout");
+  if (id) flash("/admin/courses", "ok", "Course berhasil diperbarui", `Perubahan pada "${title}" sudah disimpan.`);
+  flash("/admin/courses", "ok", "Course berhasil ditambahkan", `"${title}" tersimpan sebagai Draft.`);
 }
 
 export async function setCourseStatus(fd: FormData) {
   await requireRole([...STAFF]);
+  const status = str(fd, "status");
+  const title = str(fd, "title");
   const supabase = await createClient();
-  await supabase.from("courses").update({ status: str(fd, "status") }).eq("id", str(fd, "id"));
+  const { error } = await supabase.from("courses").update({ status }).eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
+  if (error) flash("/admin/courses", "error", "Gagal mengubah status course", "Coba lagi beberapa saat lagi.");
+  if (status === "archived") flash("/admin/courses", "ok", "Course diarsipkan", `"${title}" disembunyikan dari katalog.`);
+  flash("/admin/courses", "ok", "Course dipublikasikan", `"${title}" sekarang tampil di katalog.`);
 }
 
 export async function deleteCourse(fd: FormData) {
   await requireRole([...STAFF]);
+  const title = str(fd, "title");
   const supabase = await createClient();
   const { error } = await supabase.from("courses").delete().eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
-  go("/admin/courses", error ? "error" : "ok", error ? error.message : "Course deleted.");
+  if (error) flash("/admin/courses", "error", "Gagal menghapus course", `"${title}" belum terhapus. Coba lagi beberapa saat.`);
+  flash("/admin/courses", "ok", "Course berhasil dihapus", `"${title}" telah dihapus dari daftar course.`);
 }
 
 export async function saveCategory(fd: FormData) {
   await requireRole([...STAFF]);
   const name = str(fd, "name");
-  if (!name) go("/admin/courses", "error", "Category name is required.");
+  if (!name) flash("/admin/courses", "error", "Nama kategori wajib diisi");
   const supabase = await createClient();
   const { error } = await supabase.from("categories").insert({ name, slug: slugify(name) });
   revalidatePath("/", "layout");
-  go("/admin/courses", error ? "error" : "ok", error ? "Category already exists." : `Category "${name}" added.`);
+  if (error) flash("/admin/courses", "error", "Gagal menambah kategori", "Kategori dengan nama itu sudah ada.");
+  flash("/admin/courses", "ok", "Kategori ditambahkan", `Kategori "${name}" siap digunakan.`);
 }
 
 export async function deleteCategory(fd: FormData) {
@@ -85,7 +135,7 @@ export async function saveModule(fd: FormData) {
   const id = str(fd, "id");
   const back = `/admin/courses/${courseId}/content`;
   const title = str(fd, "title");
-  if (!title) go(back, "error", "Module title is required.");
+  if (!title) go(back, "error", "Judul modul wajib diisi.");
   const supabase = await createClient();
   if (id) {
     await supabase.from("modules").update({ title, description: opt(fd, "description") }).eq("id", id);
@@ -94,7 +144,7 @@ export async function saveModule(fd: FormData) {
     await supabase.from("modules").insert({ course_id: courseId, title, description: opt(fd, "description"), position: (count ?? 0) + 1 });
   }
   revalidatePath("/", "layout");
-  go(back, "ok", id ? "Module updated." : "Module added.");
+  go(back, "ok", id ? "Modul berhasil diperbarui" : "Modul berhasil ditambahkan");
 }
 
 export async function moveModule(fd: FormData) {
@@ -128,7 +178,7 @@ export async function saveLesson(fd: FormData) {
   const id = str(fd, "id");
   const back = `/admin/courses/${courseId}/content`;
   const title = str(fd, "title");
-  if (!title) go(back, "error", "Lesson title is required.");
+  if (!title) go(back, "error", "Judul lesson wajib diisi.");
   const supabase = await createClient();
   const row: Record<string, unknown> = {
     title,
@@ -143,7 +193,7 @@ export async function saveLesson(fd: FormData) {
     try {
       row.content_url = await uploadFile("course-content", courseId, file);
     } catch (e) {
-      go(back, "error", `Upload failed: ${(e as Error).message}`);
+      go(back, "error", `Gagal mengunggah file: ${(e as Error).message}`);
     }
   }
   if (id) {
@@ -153,7 +203,7 @@ export async function saveLesson(fd: FormData) {
     await supabase.from("lessons").insert({ ...row, module_id: moduleId, position: (count ?? 0) + 1 });
   }
   revalidatePath("/", "layout");
-  go(back, "ok", id ? "Lesson updated." : "Lesson added.");
+  go(back, "ok", id ? "Lesson berhasil diperbarui" : "Lesson berhasil ditambahkan");
 }
 
 export async function deleteLesson(fd: FormData) {
@@ -169,7 +219,7 @@ export async function saveAssignment(fd: FormData) {
   const id = str(fd, "id");
   const back = id ? `/admin/courses/${courseId}/assignments/${id}` : `/admin/courses/${courseId}/assignments`;
   const title = str(fd, "title");
-  if (!title) go(back, "error", "Title is required.");
+  if (!title) go(back, "error", "Judul wajib diisi.");
   const supabase = await createClient();
   const row = {
     course_id: courseId,
@@ -181,7 +231,7 @@ export async function saveAssignment(fd: FormData) {
   };
   const { error } = id ? await supabase.from("assignments").update(row).eq("id", id) : await supabase.from("assignments").insert(row);
   revalidatePath("/", "layout");
-  go(back, error ? "error" : "ok", error ? error.message : id ? "Assignment updated." : "Assignment created.");
+  go(back, error ? "error" : "ok", error ? error.message : id ? "Assignment berhasil diperbarui" : "Assignment berhasil ditambahkan");
 }
 
 export async function deleteAssignment(fd: FormData) {
@@ -190,7 +240,7 @@ export async function deleteAssignment(fd: FormData) {
   const supabase = await createClient();
   await supabase.from("assignments").delete().eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
-  go(`/admin/courses/${courseId}/assignments`, "ok", "Assignment deleted.");
+  go(`/admin/courses/${courseId}/assignments`, "ok", "Assignment berhasil dihapus");
 }
 
 export async function gradeSubmission(fd: FormData) {
@@ -198,14 +248,14 @@ export async function gradeSubmission(fd: FormData) {
   const back = str(fd, "back");
   const max = num(fd, "max_score", 100);
   const score = num(fd, "score", -1);
-  if (score < 0 || score > max) go(back, "error", `Score must be between 0 and ${max}.`);
+  if (score < 0 || score > max) go(back, "error", `Nilai harus antara 0 dan ${max}.`);
   const supabase = await createClient();
   const { error } = await supabase
     .from("assignment_submissions")
     .update({ score, feedback: opt(fd, "feedback"), status: "graded", graded_at: new Date().toISOString(), graded_by: user.id })
     .eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
-  go(back, error ? "error" : "ok", error ? error.message : "Submission graded. The learner has been notified.");
+  go(back, error ? "error" : "ok", error ? error.message : "Nilai tersimpan. Peserta sudah diberi notifikasi.");
 }
 
 export async function saveQuiz(fd: FormData) {
@@ -214,7 +264,7 @@ export async function saveQuiz(fd: FormData) {
   const id = str(fd, "id");
   const title = str(fd, "title");
   const listPath = `/admin/courses/${courseId}/quizzes`;
-  if (!title) go(id ? `${listPath}/${id}` : listPath, "error", "Title is required.");
+  if (!title) go(id ? `${listPath}/${id}` : listPath, "error", "Judul wajib diisi.");
   const supabase = await createClient();
   const row = {
     course_id: courseId,
@@ -229,8 +279,8 @@ export async function saveQuiz(fd: FormData) {
     ? await supabase.from("quizzes").update(row).eq("id", id).select("id").single()
     : await supabase.from("quizzes").insert(row).select("id").single();
   revalidatePath("/", "layout");
-  if (error || !data) go(listPath, "error", error?.message ?? "Failed to save.");
-  go(`${listPath}/${data!.id}`, "ok", id ? "Quiz updated." : "Quiz created. Add the questions below.");
+  if (error || !data) go(listPath, "error", error?.message ?? "Gagal menyimpan.");
+  go(`${listPath}/${data!.id}`, "ok", id ? "Quiz berhasil diperbarui" : "Quiz berhasil ditambahkan");
 }
 
 export async function deleteQuiz(fd: FormData) {
@@ -239,7 +289,7 @@ export async function deleteQuiz(fd: FormData) {
   const supabase = await createClient();
   await supabase.from("quizzes").delete().eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
-  go(`/admin/courses/${courseId}/quizzes`, "ok", "Quiz deleted.");
+  go(`/admin/courses/${courseId}/quizzes`, "ok", "Quiz berhasil dihapus");
 }
 
 export async function saveQuestion(fd: FormData) {
@@ -250,8 +300,8 @@ export async function saveQuestion(fd: FormData) {
   const question = str(fd, "question");
   const options = fd.getAll("options").map((o) => String(o).trim()).filter(Boolean);
   const correct = num(fd, "correct", -1);
-  if (!question || options.length < 2) go(back, "error", "A question needs text and at least two options.");
-  if (correct < 0 || correct >= options.length) go(back, "error", "Choose the correct answer among the filled options.");
+  if (!question || options.length < 2) go(back, "error", "Soal butuh teks dan minimal dua pilihan jawaban.");
+  if (correct < 0 || correct >= options.length) go(back, "error", "Pilih jawaban benar di antara pilihan yang terisi.");
   const supabase = await createClient();
   let questionId = id;
   if (id) {
@@ -267,7 +317,7 @@ export async function saveQuestion(fd: FormData) {
   }
   if (questionId) await supabase.from("quiz_answer_keys").upsert({ question_id: questionId, correct_option: correct });
   revalidatePath(back);
-  go(back, "ok", id ? "Question updated." : "Question added.");
+  go(back, "ok", id ? "Soal berhasil diperbarui" : "Soal berhasil ditambahkan");
 }
 
 export async function deleteQuestion(fd: FormData) {
@@ -282,11 +332,11 @@ export async function enrollLearner(fd: FormData) {
   const courseId = str(fd, "course_id");
   const back = `/admin/courses/${courseId}/learners`;
   const userId = str(fd, "user_id");
-  if (!userId) go(back, "error", "Choose a learner.");
+  if (!userId) go(back, "error", "Pilih peserta.");
   const supabase = await createClient();
   const { error } = await supabase.from("enrollments").upsert({ course_id: courseId, user_id: userId }, { onConflict: "user_id,course_id" });
   revalidatePath("/", "layout");
-  go(back, error ? "error" : "ok", error ? error.message : "Learner enrolled.");
+  go(back, error ? "error" : "ok", error ? error.message : "Peserta berhasil didaftarkan");
 }
 
 export async function removeEnrollment(fd: FormData) {

@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
 import { requireRole } from "@/lib/auth";
@@ -17,9 +16,8 @@ import { saveAssignment } from "../../actions";
 
 export const metadata: Metadata = { title: "Assignments" };
 
-export default async function CourseAssignments({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function CourseAssignments({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const course = await getAdminCourse(id);
   const supabase = await createClient();
@@ -34,7 +32,6 @@ export default async function CourseAssignments({ params, searchParams }: { para
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <PageHeader title={course.title} crumbs={[{ label: "Course Management", href: "/admin/courses" }, { label: course.title, href: `/admin/courses/${id}` }, { label: "Assignments" }]} banner={false} />
       <CourseTabs id={id} active="assignments" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title="Assignments" />
         {rows.length === 0 ? (

@@ -3,21 +3,20 @@ import { notFound } from "next/navigation";
 import { Avatar } from "@/components/ui/Avatar";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { CheckboxField, ConfirmSubmit, Field, SelectField, SubmitButton } from "@/components/ui/Form";
-import { Flash } from "@/components/ui/Flash";
+import { Badge } from "@/components/ui/Badge";
+import { ConfirmSubmit, SubmitButton } from "@/components/ui/Form";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
-import { deleteUser, sendPasswordReset, updateUser } from "../actions";
+import { deleteUser, sendPasswordReset } from "../actions";
 
-export const metadata: Metadata = { title: "Edit User" };
+export const metadata: Metadata = { title: "Detail User" };
 
-export default async function EditUser({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function EditUser({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   const { user } = await requireRole(["admin"]);
   const supabase = await createClient();
   const [{ data: u }, { data: enrollments }, { count: certs }] = await Promise.all([
@@ -43,19 +42,26 @@ export default async function EditUser({ params, searchParams }: { params: Promi
             </p>
           </Card>
           <Card className="flex flex-col gap-3">
-            <CardHeader title="Account Actions" size="md" />
+            <CardHeader title="Aksi Akun" size="md" />
             <form action={sendPasswordReset}>
               <input type="hidden" name="id" value={u.id} />
               <input type="hidden" name="email" value={u.email} />
-              <SubmitButton variant="outline" className="w-full" pendingText="Sending...">
-                Send password reset link
+              <SubmitButton variant="outline" className="w-full" pendingText="Mengirim...">
+                Kirim link reset password
               </SubmitButton>
             </form>
             {!self && (
               <form action={deleteUser}>
                 <input type="hidden" name="id" value={u.id} />
-                <ConfirmSubmit variant="danger" className="w-full" message={`Permanently delete ${u.email}? All of their data will be removed.`}>
-                  Delete user
+                <input type="hidden" name="name" value={u.full_name} />
+                <ConfirmSubmit
+                  variant="danger"
+                  className="w-full"
+                  title="Hapus pengguna ini?"
+                  message={`Akun ${u.full_name} beserta progres belajar, nilai, dan sertifikatnya akan dihapus permanen.`}
+                  confirmLabel="Ya, Hapus User"
+                >
+                  Hapus user
                 </ConfirmSubmit>
               </form>
             )}
@@ -63,39 +69,30 @@ export default async function EditUser({ params, searchParams }: { params: Promi
         </>
       }
     >
-      <Flash ok={sp.ok} error={sp.error} />
-      <Card>
-        <form action={updateUser} className="grid gap-4 md:grid-cols-2">
-          <input type="hidden" name="id" value={u.id} />
-          <Field label="Full name" name="full_name" required defaultValue={u.full_name} />
-          <Field label="Email" name="email_ro" defaultValue={u.email} disabled />
-          <SelectField
-            label="Role"
-            name="role"
-            defaultValue={u.role}
-            disabled={self}
-            options={(Object.keys(ROLE_LABEL) as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
-          />
-          {self && <input type="hidden" name="role" value={u.role} />}
-          <Field label="Department" name="department" defaultValue={u.department ?? ""} />
-          <div className="md:col-span-2">
-            {self ? (
-              <input type="hidden" name="is_active" value="on" />
-            ) : (
-              <CheckboxField label="Active" description="Inactive users cannot sign in." name="is_active" defaultChecked={u.is_active} />
-            )}
+      <Card className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <CardHeader title="Data Pengguna" />
+          <LinkButton href={`/admin/users?edit=${u.id}`} variant="outline" size="sm">
+            Ubah
+          </LinkButton>
+        </div>
+        <dl className="grid gap-3 text-[13px] sm:grid-cols-2">
+          <Info label="Nama Lengkap" value={u.full_name} />
+          <Info label="Email" value={u.email} />
+          <Info label="Role" value={ROLE_LABEL[u.role as Role]} />
+          <Info label="Departemen" value={u.department ?? "-"} />
+          <div className="flex flex-col gap-1">
+            <dt className="text-xs text-muted">Status</dt>
+            <dd>
+              <Badge variant={u.is_active ? "green" : "gray"}>{u.is_active ? "Aktif" : "Nonaktif"}</Badge>
+            </dd>
           </div>
-          <div className="flex justify-end gap-2 md:col-span-2">
-            <LinkButton href="/admin/users" variant="outline">
-              Cancel
-            </LinkButton>
-            <SubmitButton>Save Changes</SubmitButton>
-          </div>
-        </form>
+          <Info label="Bergabung" value={formatDate(u.created_at)} />
+        </dl>
       </Card>
       <Card className="flex flex-col gap-3">
-        <CardHeader title="Enrolled Courses" />
-        {(enrollments ?? []).length === 0 && <p className="text-[13px] text-muted">Not enrolled in any course.</p>}
+        <CardHeader title="Course yang Diikuti" />
+        {(enrollments ?? []).length === 0 && <p className="text-[13px] text-muted">Belum mengikuti course apa pun.</p>}
         {(enrollments ?? []).map((e) => (
           <div key={e.id} className="flex items-center gap-3">
             <p className="w-1/2 truncate text-[13px] font-medium text-ink">{(e.course as unknown as { title: string } | null)?.title}</p>
@@ -105,5 +102,14 @@ export default async function EditUser({ params, searchParams }: { params: Promi
         ))}
       </Card>
     </PageLayout>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="font-medium text-ink">{value}</dd>
+    </div>
   );
 }

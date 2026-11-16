@@ -5,7 +5,6 @@ import { ContentTabs } from "@/components/admin/AdminTabs";
 import { PathForm } from "@/components/admin/PathForm";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, Field, SelectField, SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
@@ -19,9 +18,8 @@ export const metadata: Metadata = { title: "Manage Learning Path" };
 
 const ORDER: Record<PathLevel, number> = { basic: 0, intermediate: 1, advanced: 2 };
 
-export default async function AdminPath({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function AdminPath({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const supabase = await createClient();
   const [{ data: path }, { data: items }, courses, categories] = await Promise.all([
@@ -40,7 +38,6 @@ export default async function AdminPath({ params, searchParams }: { params: Prom
     <div className="flex flex-col gap-4">
       <PageHeader title={path.title} crumbs={[{ label: "Learning Paths", href: "/admin/learning-paths" }, { label: path.title }]} banner={false} />
       <ContentTabs active="paths" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title={`Courses in this path (${rows.length})`} />
         {rows.length > 0 && (
@@ -65,7 +62,7 @@ export default async function AdminPath({ params, searchParams }: { params: Prom
                     <form action={removePathCourse}>
                       <input type="hidden" name="path_id" value={id} />
                       <input type="hidden" name="course_id" value={r.course_id} />
-                      <ConfirmSubmit variant="link" message="Remove this course from the path?" className="text-muted hover:text-danger">
+                      <ConfirmSubmit variant="link" title="Keluarkan course dari path?" message="Course tetap ada, hanya dikeluarkan dari learning path ini." confirmLabel="Ya, Keluarkan" className="text-muted hover:text-danger">
                         <Trash2 className="size-4" />
                       </ConfirmSubmit>
                     </form>
@@ -88,7 +85,7 @@ export default async function AdminPath({ params, searchParams }: { params: Prom
         <PathForm action={savePath} initial={path} categories={categories} />
         <form action={deletePath} className="border-t border-line pt-3">
           <input type="hidden" name="id" value={id} />
-          <ConfirmSubmit variant="link" message="Delete this learning path? Courses are not deleted.">
+          <ConfirmSubmit variant="link" title="Hapus learning path ini?" message="Learning path akan dihapus. Course di dalamnya tidak ikut terhapus." confirmLabel="Ya, Hapus Path">
             Delete learning path
           </ConfirmSubmit>
         </form>

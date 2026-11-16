@@ -4,7 +4,6 @@ import { Bell, BookOpen, Database, Download, Link2, Palette, Settings, ShieldChe
 import { Badge } from "@/components/ui/Badge";
 import { LinkButton, buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, Field, SelectField, SubmitButton, TextareaField, Toggle } from "@/components/ui/Form";
 import { LogoMark } from "@/components/ui/Logo";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -54,7 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Settings" description="Manage system configuration, users, learning settings, and preferences." banner={false} />
+      <PageHeader title="Settings" description="Manage system configuration, users, learning settings, and preferences." plain />
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
         {TABS.map((t) => {
           const Icon = t.icon;
@@ -72,7 +71,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           );
         })}
       </nav>
-      <Flash ok={sp.ok} error={sp.error} />
 
       {tab === "general" && (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -194,7 +192,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   </div>
                   <form action={deleteAnnouncement}>
                     <input type="hidden" name="id" value={a.id} />
-                    <ConfirmSubmit variant="link" message="Delete this announcement?" className="text-muted hover:text-danger">
+                    <ConfirmSubmit variant="link" title="Hapus pengumuman ini?" message="Pengumuman akan hilang dari dashboard semua pengguna." className="text-muted hover:text-danger">
                       <Trash2 className="size-4" />
                     </ConfirmSubmit>
                   </form>
@@ -218,7 +216,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </div>
           </form>
           <form action={resetBranding}>
-            <ConfirmSubmit variant="link" message="Reset colors to the LMA default?" className="text-primary">
+            <ConfirmSubmit variant="link" tone="warning" title="Kembalikan warna default?" message="Warna brand akan kembali ke warna default LMA." confirmLabel="Ya, Kembalikan" className="text-primary">
               Reset to default colors
             </ConfirmSubmit>
           </form>

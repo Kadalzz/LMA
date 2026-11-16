@@ -5,6 +5,7 @@ import { BarChart, DonutChart, HBarList, LineChart, SERIES } from "@/components/
 import { Avatar } from "@/components/ui/Avatar";
 import { buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { EmptyPanel } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
 import { requireRole } from "@/lib/auth";
@@ -99,7 +100,7 @@ export default async function ReportsPage({
           </a>
         }
       />
-      <Card>
+      <Card id="filters" className="scroll-mt-24">
         <ReportFilters
           from={f.from}
           to={f.to}
@@ -107,133 +108,148 @@ export default async function ReportsPage({
           departments={departments.map((d) => ({ value: d, label: d }))}
         />
       </Card>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi icon={<Users className="size-5" />} tone="bg-primary" value={learners.length} label="Active Learners" />
-        <Kpi icon={<BookOpen className="size-5" />} tone="bg-success" value={courses.filter((c) => c.status === "published").length} label="Published Courses" />
-        <Kpi icon={<CheckCircle2 className="size-5" />} tone="bg-purple" value={completedInRange.length} label="Completions in Period" />
-        <Kpi icon={<Percent className="size-5" />} tone="bg-accent" value={`${completionRate}%`} label="Completion Rate" />
-        <Kpi icon={<Award className="size-5" />} tone="bg-danger" value={avgScore} label="Average Quiz Score" />
-      </div>
+      {enrolledInRange.length === 0 && completedInRange.length === 0 ? (
+        <EmptyPanel
+          icon="chart"
+          title="Belum ada data untuk periode ini"
+          description="Laporan akan muncul setelah ada aktivitas learner pada rentang tanggal yang dipilih."
+          action={
+            <a href="#filters" className={buttonClass({ variant: "outline" })}>
+              Ubah Rentang Tanggal
+            </a>
+          }
+        />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <Kpi icon={<Users className="size-5" />} tone="bg-primary" value={learners.length} label="Active Learners" />
+            <Kpi icon={<BookOpen className="size-5" />} tone="bg-success" value={courses.filter((c) => c.status === "published").length} label="Published Courses" />
+            <Kpi icon={<CheckCircle2 className="size-5" />} tone="bg-purple" value={completedInRange.length} label="Completions in Period" />
+            <Kpi icon={<Percent className="size-5" />} tone="bg-accent" value={`${completionRate}%`} label="Completion Rate" />
+            <Kpi icon={<Award className="size-5" />} tone="bg-danger" value={avgScore} label="Average Quiz Score" />
+          </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="flex flex-col gap-3 xl:col-span-2">
-          <CardHeader title="Learning Progress Trend" />
-          <LineChart
-            labels={months.map((m) => m.label)}
-            series={[
-              { name: "Enrolled", color: SERIES.blue, values: byMonth(enrolledInRange.map((e) => e.enrolled_at)) },
-              { name: "Completed", color: SERIES.aqua, values: byMonth(completedInRange.map((e) => e.completed_at)) },
-            ]}
-          />
-        </Card>
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Course Completion Rate" />
-          <DonutChart
-            center={`${completionRate}%`}
-            caption="Completion Rate"
-            items={[
-              { label: "Completed", value: facts.filter((e) => e.status === "completed").length, color: SERIES.aqua },
-              { label: "In Progress", value: facts.filter((e) => e.status === "in_progress").length, color: SERIES.blue },
-              { label: "Not Started", value: facts.filter((e) => e.status === "not_started").length, color: SERIES.orange },
-            ]}
-          />
-        </Card>
-      </div>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Card className="flex flex-col gap-3 xl:col-span-2">
+              <CardHeader title="Learning Progress Trend" />
+              <LineChart
+                labels={months.map((m) => m.label)}
+                series={[
+                  { name: "Enrolled", color: SERIES.blue, values: byMonth(enrolledInRange.map((e) => e.enrolled_at)) },
+                  { name: "Completed", color: SERIES.aqua, values: byMonth(completedInRange.map((e) => e.completed_at)) },
+                ]}
+              />
+            </Card>
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="Course Completion Rate" />
+              <DonutChart
+                center={`${completionRate}%`}
+                caption="Completion Rate"
+                items={[
+                  { label: "Completed", value: facts.filter((e) => e.status === "completed").length, color: SERIES.aqua },
+                  { label: "In Progress", value: facts.filter((e) => e.status === "in_progress").length, color: SERIES.blue },
+                  { label: "Not Started", value: facts.filter((e) => e.status === "not_started").length, color: SERIES.orange },
+                ]}
+              />
+            </Card>
+          </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Course Enrollment by Category" />
-          {topCats.length ? <BarChart labels={topCats.map(([k]) => k)} values={topCats.map(([, v]) => v)} /> : <p className="text-[13px] text-muted">No enrollments in this period.</p>}
-        </Card>
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Certificate Issuance" />
-          <BarChart labels={months.map((m) => m.label)} values={certByMonth} />
-        </Card>
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Learners by Department" />
-          <HBarList items={[...deptCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, value]) => ({ label, value }))} />
-        </Card>
-      </div>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="Course Enrollment by Category" />
+              {topCats.length ? <BarChart labels={topCats.map(([k]) => k)} values={topCats.map(([, v]) => v)} /> : <p className="text-[13px] text-muted">No enrollments in this period.</p>}
+            </Card>
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="Certificate Issuance" />
+              <BarChart labels={months.map((m) => m.label)} values={certByMonth} />
+            </Card>
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="Learners by Department" />
+              <HBarList items={[...deptCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, value]) => ({ label, value }))} />
+            </Card>
+          </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Learner Activity (Last 30 Days)" />
-          <HBarList
-            items={[
-              { label: "Accessed course", value: accessed },
-              { label: "Lessons completed", value: lessons },
-              { label: "Assignments", value: submissions },
-              { label: "Quizzes taken", value: quizzes },
-              { label: "Live attended", value: attended },
-              { label: "Discussions", value: posts },
-            ]}
-          />
-        </Card>
-        <Card className="flex flex-col gap-3 xl:col-span-2">
-          <CardHeader title="Top Courses by Enrollment" />
-          <Table>
-            <thead>
-              <tr>
-                <Th>#</Th>
-                <Th>Course</Th>
-                <Th>Category</Th>
-                <Th>Enrolled</Th>
-                <Th>Completion</Th>
-                <Th>Avg. Quiz</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {courseStats.map((c, i) => (
-                <tr key={c.id}>
-                  <Td>{i + 1}</Td>
-                  <Td>
-                    <Link href={`/admin/courses/${c.id}/learners`} className="font-semibold text-primary hover:underline">
-                      {c.title}
-                    </Link>
-                  </Td>
-                  <Td>{c.category}</Td>
-                  <Td>{c.enrolled}</Td>
-                  <Td>{c.rate}%</Td>
-                  <Td>{c.score ?? "-"}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
-      </div>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="Learner Activity (Last 30 Days)" />
+              <HBarList
+                items={[
+                  { label: "Accessed course", value: accessed },
+                  { label: "Lessons completed", value: lessons },
+                  { label: "Assignments", value: submissions },
+                  { label: "Quizzes taken", value: quizzes },
+                  { label: "Live attended", value: attended },
+                  { label: "Discussions", value: posts },
+                ]}
+              />
+            </Card>
+            <Card className="flex flex-col gap-3 xl:col-span-2">
+              <CardHeader title="Top Courses by Enrollment" />
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>#</Th>
+                    <Th>Course</Th>
+                    <Th>Category</Th>
+                    <Th>Enrolled</Th>
+                    <Th>Completion</Th>
+                    <Th>Avg. Quiz</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {courseStats.map((c, i) => (
+                    <tr key={c.id}>
+                      <Td>{i + 1}</Td>
+                      <Td>
+                        <Link href={`/admin/courses/${c.id}/learners`} className="font-semibold text-primary hover:underline">
+                          {c.title}
+                        </Link>
+                      </Td>
+                      <Td>{c.category}</Td>
+                      <Td>{c.enrolled}</Td>
+                      <Td>{c.rate}%</Td>
+                      <Td>{c.score ?? "-"}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </Card>
+          </div>
 
-      <Card className="flex flex-col gap-3">
-        <CardHeader title="Recent Completions" />
-        {recent.length === 0 ? (
-          <p className="text-[13px] text-muted">No completions yet.</p>
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Learner</Th>
-                <Th>Course</Th>
-                <Th>Department</Th>
-                <Th>Completed On</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((e) => (
-                <tr key={e.id}>
-                  <Td>
-                    <span className="flex items-center gap-2">
-                      <Avatar name={e.user?.full_name ?? "?"} className="size-7 text-[10px]" />
-                      {e.user?.full_name}
-                    </span>
-                  </Td>
-                  <Td>{e.course?.title}</Td>
-                  <Td>{e.user?.department ?? "-"}</Td>
-                  <Td>{formatDate(e.completed_at!)}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+          <Card className="flex flex-col gap-3">
+            <CardHeader title="Recent Completions" />
+            {recent.length === 0 ? (
+              <p className="text-[13px] text-muted">No completions yet.</p>
+            ) : (
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Learner</Th>
+                    <Th>Course</Th>
+                    <Th>Department</Th>
+                    <Th>Completed On</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.map((e) => (
+                    <tr key={e.id}>
+                      <Td>
+                        <span className="flex items-center gap-2">
+                          <Avatar name={e.user?.full_name ?? "?"} className="size-7 text-[10px]" />
+                          {e.user?.full_name}
+                        </span>
+                      </Td>
+                      <Td>{e.course?.title}</Td>
+                      <Td>{e.user?.department ?? "-"}</Td>
+                      <Td>{formatDate(e.completed_at!)}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </Card>
+        </>
+      )}
     </div>
   );
 }

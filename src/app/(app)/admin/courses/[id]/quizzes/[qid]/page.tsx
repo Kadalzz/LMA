@@ -6,7 +6,6 @@ import { QuestionFields, QuizForm } from "@/components/admin/QuizForm";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
 import { ConfirmSubmit, SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
@@ -18,15 +17,8 @@ import { deleteQuestion, deleteQuiz, saveQuestion, saveQuiz } from "../../../act
 
 export const metadata: Metadata = { title: "Quiz Editor" };
 
-export default async function QuizEditor({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string; qid: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
-}) {
+export default async function QuizEditor({ params }: { params: Promise<{ id: string; qid: string }> }) {
   const { id, qid } = await params;
-  const sp = await searchParams;
   await requireRole(["admin", "instructor"]);
   const course = await getAdminCourse(id);
   const supabase = await createClient();
@@ -55,7 +47,6 @@ export default async function QuizEditor({
         banner={false}
       />
       <CourseTabs id={id} active="quizzes" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title={`Questions (${list.length})`} />
         {list.map((q, i) => (
@@ -89,7 +80,7 @@ export default async function QuizEditor({
               <form action={deleteQuestion} className="mt-2">
                 <input type="hidden" name="id" value={q.id} />
                 <input type="hidden" name="back" value={back} />
-                <ConfirmSubmit variant="link" message="Delete this question?">
+                <ConfirmSubmit variant="link" title="Hapus soal ini?" message="Soal yang dihapus tidak bisa dikembalikan.">
                   Delete question
                 </ConfirmSubmit>
               </form>
@@ -155,7 +146,7 @@ export default async function QuizEditor({
         <form action={deleteQuiz} className="border-t border-line pt-3">
           <input type="hidden" name="id" value={qid} />
           <input type="hidden" name="course_id" value={id} />
-          <ConfirmSubmit variant="link" message="Delete this quiz with all questions and attempts?">
+          <ConfirmSubmit variant="link" title="Hapus quiz ini?" message="Quiz beserta semua soal dan percobaan peserta akan dihapus permanen." confirmLabel="Ya, Hapus Quiz">
             Delete quiz
           </ConfirmSubmit>
         </form>

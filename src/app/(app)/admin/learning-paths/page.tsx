@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Flash } from "@/components/ui/Flash";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Table, Td, Th } from "@/components/ui/Table";
 import { requireRole } from "@/lib/auth";
@@ -16,8 +15,7 @@ import { savePath } from "../content-actions";
 
 export const metadata: Metadata = { title: "Learning Path Management" };
 
-export default async function AdminPaths({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  const sp = await searchParams;
+export default async function AdminPaths() {
   await requireRole(["admin", "instructor"]);
   const supabase = await createClient();
   const [{ data }, categories] = await Promise.all([
@@ -29,7 +27,6 @@ export default async function AdminPaths({ searchParams }: { searchParams: Promi
     <div className="flex flex-col gap-4">
       <PageHeader title="Learning Path Management" description="Group courses into structured paths from Basic to Advanced." />
       <ContentTabs active="paths" />
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
         <CardHeader title="Learning Paths" />
         {(data ?? []).length === 0 ? (
