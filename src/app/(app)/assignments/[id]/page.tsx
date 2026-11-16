@@ -1,36 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarClock, Download, FileText, Star, User, Users } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { SubmissionPanel } from "@/components/learner/SubmissionForm";
+import { Avatar } from "@/components/ui/Avatar";
+import { Badge, categoryVariant } from "@/components/ui/Badge";
+import { LinkButton, buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Flash } from "@/components/ui/Flash";
-import { ConfirmSubmit, SubmitButton, TextareaField } from "@/components/ui/Form";
+import { ConfirmSubmit } from "@/components/ui/Form";
+import { LibIcon } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { requireUser } from "@/lib/auth";
 import { ASSIGNMENT_STATUS, assignmentState, daysLeft, type AssignmentRow } from "@/lib/data/assignments";
 import { signedUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTime } from "@/lib/utils";
-import { deleteSubmission, saveSubmission } from "../actions";
+import { cn, formatDate, formatTime } from "@/lib/utils";
+import { deleteSubmission, submitAssignment } from "../actions";
 
 export const metadata: Metadata = { title: "Assignment" };
 
-export default async function AssignmentDetail({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
-}) {
+interface Course {
+  id: string;
+  title: string;
+  slug: string;
+  category: { name: string } | null;
+  instructor: { full_name: string } | null;
+}
+
+export default async function AssignmentDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
   const { user } = await requireUser();
   const supabase = await createClient();
   const [{ data: a }, { data: sub }] = await Promise.all([
     supabase
       .from("assignments")
-      .select("id, title, description, type, due_at, max_score, course:courses(id, title, slug)")
+      .select("id, title, description, type, due_at, max_score, course:courses(id, title, slug, category:categories(name), instructor:profiles!courses_instructor_id_fkey(full_name))")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -42,145 +45,194 @@ export default async function AssignmentDetail({
   ]);
   if (!a) notFound();
 
-  const course = a.course as unknown as { id: string; title: string; slug: string } | null;
+  const course = a.course as unknown as Course | null;
+  const instructor = course?.instructor?.full_name ?? "LMA Instructor";
   const submission = sub as AssignmentRow["submission"];
   const state = assignmentState(a.due_at, submission);
   const st = ASSIGNMENT_STATUS[state];
   const fileLink = await signedUrl("submissions", submission?.file_url);
   const fileName = submission?.file_url?.split("/").pop()?.replace(/^\d+-/, "");
-  const locked = submission?.status === "graded";
+  const crumbs = [{ label: "Assignments", href: "/assignments" }, { label: a.title }];
+
+  if (submission?.status === "graded") {
+    return (
+      <PageLayout
+        header={<PageHeader title="Feedback & Nilai" description="Tugas sudah dinilai oleh instruktur." crumbs={crumbs} />}
+        aside={
+          <>
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="File Kamu" size="md" />
+              {fileLink ? <FileRow href={fileLink} name={fileName ?? "File tugas"} meta="Versi akhir" /> : <p className="text-[13px] text-muted">Tidak ada file.</p>}
+            </Card>
+            <Card className="flex flex-col gap-3">
+              <CardHeader title="Langkah Selanjutnya" size="md" />
+              <p className="text-xs text-ink">Nilai sudah masuk ke progres course. Kamu bisa bertanya ke instruktur jika ada yang kurang jelas.</p>
+              <LinkButton href="/discussion/new" variant="outline" className="h-10 w-full">
+                Tanya Instruktur
+              </LinkButton>
+              <LinkButton href="/assignments" className="h-10 w-full">
+                Kembali ke Assignments
+              </LinkButton>
+            </Card>
+          </>
+        }
+      >
+        <Card className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <div className="flex h-[104px] w-[160px] shrink-0 flex-col items-center justify-center rounded-xl bg-success-light">
+            <span className="text-[44px] font-bold leading-none text-success">{submission.score}</span>
+            <span className="text-xs text-muted">dari {a.max_score}</span>
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="green">Graded</Badge>
+              {course && <Badge variant="orange">{course.title}</Badge>}
+            </div>
+            <h2 className="text-2xl font-bold text-navy-dark">{a.title}</h2>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink">
+              {submission.submitted_at && (
+                <span className="flex items-center gap-1">
+                  <LibIcon name="upload" size={14} /> Dikumpulkan {formatDate(submission.submitted_at)}, {formatTime(submission.submitted_at)}
+                </span>
+              )}
+              {submission.graded_at && (
+                <span className="flex items-center gap-1">
+                  <LibIcon name="check" size={14} /> Dinilai {formatDate(submission.graded_at)}
+                </span>
+              )}
+              <span className="flex items-center gap-1">
+                <LibIcon name="user" size={14} /> {instructor}
+              </span>
+            </div>
+          </div>
+        </Card>
+        <Card className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <Avatar name={instructor} className="size-9 text-xs" />
+            <div>
+              <p className="text-[13px] font-semibold text-navy-dark">{instructor}</p>
+              <p className="text-xs text-muted">Instructor{submission.graded_at ? ` · ${formatDate(submission.graded_at)}` : ""}</p>
+            </div>
+          </div>
+          <p className="whitespace-pre-line text-[13px] leading-6 text-ink">{submission.feedback || "Instruktur belum menuliskan feedback."}</p>
+        </Card>
+      </PageLayout>
+    );
+  }
+
+  const submitted = submission?.status === "submitted";
+  const due = a.due_at ? new Date(a.due_at).getTime() : null;
+  const statusText = submitted ? "Sudah dikumpulkan" : submission ? "Draft" : "Belum dikumpulkan";
 
   return (
     <PageLayout
-      header={
-        <PageHeader
-          title={a.title}
-          crumbs={[{ label: "Assignments", href: "/assignments" }, { label: a.title }]}
-          banner={false}
-          actions={<Badge variant={st.variant} className="px-3 py-1.5 text-sm">{st.label}</Badge>}
-        />
-      }
+      header={<PageHeader title="Assignment Detail" description="Baca instruksi tugas dan kumpulkan sebelum deadline." crumbs={crumbs} />}
       aside={
-        <Card className="flex flex-col gap-3">
-          <CardHeader title="Details" size="md" />
-          <Info label="Course">
-            {course ? (
-              <Link href={`/courses/${course.slug}`} className="text-primary hover:underline">
-                {course.title}
-              </Link>
+        <>
+          <Card className="flex flex-col gap-4">
+            <CardHeader title="Pengumpulan" size="md" />
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted">Status</span>
+              <Badge variant={submitted ? "yellow" : "red"}>{statusText}</Badge>
+            </div>
+            {submitted ? (
+              <>
+                {fileLink && <FileRow href={fileLink} name={fileName ?? "File tugas"} meta={submission?.submitted_at ? `Dikirim ${formatDate(submission.submitted_at)}` : undefined} />}
+                {submission?.note && <p className="whitespace-pre-line text-[13px] text-ink">{submission.note}</p>}
+                <Link href={`/assignments?submit=${a.id}`} className={buttonClass({ className: "h-10 w-full" })}>
+                  Ubah Submission
+                </Link>
+                <form action={deleteSubmission} className="text-center">
+                  <input type="hidden" name="assignment_id" value={a.id} />
+                  <ConfirmSubmit
+                    variant="link"
+                    title="Batalkan submission?"
+                    message={`File untuk "${a.title}" akan dihapus dan status kembali ke To Do.${a.due_at ? ` Kamu masih bisa mengumpulkan ulang sebelum ${formatDate(a.due_at)}.` : ""}`}
+                    confirmLabel="Ya, Batalkan"
+                  >
+                    Batalkan submission
+                  </ConfirmSubmit>
+                </form>
+              </>
             ) : (
-              "-"
+              <SubmissionPanel
+                action={submitAssignment}
+                assignmentId={a.id}
+                back={`/assignments/${a.id}`}
+                current={fileName ? { name: fileName, meta: "Draft tersimpan" } : null}
+                note={submission?.note}
+              />
             )}
-          </Info>
-          <Info label="Type">
-            <span className="flex items-center gap-1">
-              {a.type === "group" ? <Users className="size-4" /> : <User className="size-4" />}
-              {a.type === "group" ? "Group" : "Individual"}
-            </span>
-          </Info>
-          <Info label="Due date">
-            {a.due_at ? (
-              <span className="flex flex-col">
-                <span>
-                  {formatDate(a.due_at)} {formatTime(a.due_at)} WIB
-                </span>
-                <span className="text-xs text-danger">{daysLeft(a.due_at)}</span>
+          </Card>
+          {due && !submitted && (
+            <div className={cn("flex items-center gap-3 rounded-xl border p-4", due < Date.now() ? "border-danger/30 bg-danger-light" : "border-danger/20 bg-danger-light")}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-danger text-white">
+                <LibIcon name="clock" size={18} />
               </span>
-            ) : (
-              "No deadline"
-            )}
-          </Info>
-          <Info label="Max score">{a.max_score}</Info>
-          {submission?.submitted_at && <Info label="Submitted">{formatDate(submission.submitted_at)} {formatTime(submission.submitted_at)}</Info>}
-        </Card>
+              <div>
+                <p className="text-[13.5px] font-bold text-danger">{due < Date.now() ? "Deadline sudah lewat" : `Deadline ${daysLeft(a.due_at!)}`}</p>
+                <p className="text-xs text-ink">
+                  {new Date(a.due_at!).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })} · {formatTime(a.due_at!)} WIB
+                </p>
+              </div>
+            </div>
+          )}
+          <Card className="flex flex-col gap-3">
+            <CardHeader title="Ada pertanyaan?" size="md" />
+            <p className="text-xs text-muted">Tanyakan hal yang belum jelas di forum diskusi.</p>
+            <LinkButton href="/discussion/new" variant="outline" className="h-10 w-full">
+              Tanya Instruktur
+            </LinkButton>
+          </Card>
+        </>
       }
     >
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-3">
-        <CardHeader title="Instructions" />
-        <p className="whitespace-pre-line text-sm leading-7 text-ink">{a.description || "No instructions provided."}</p>
+        <div className="flex flex-wrap gap-2">
+          {course?.category && <Badge variant={categoryVariant(course.category.name)}>{course.title}</Badge>}
+          <Badge variant="gray">{a.type === "group" ? "Group" : "Individual"}</Badge>
+          <Badge variant={st.variant}>{st.label}</Badge>
+        </div>
+        <h2 className="text-[28px] font-bold leading-tight text-navy-dark">{a.title}</h2>
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink">
+          {a.due_at && (
+            <>
+              <span className="flex items-center gap-1 text-danger">
+                <LibIcon name="calendar" size={14} /> Due: {formatDate(a.due_at)}, {formatTime(a.due_at)}
+              </span>
+              <span className="flex items-center gap-1 text-danger">
+                <LibIcon name="clock" size={14} /> {daysLeft(a.due_at)}
+              </span>
+            </>
+          )}
+          <span className="flex items-center gap-1">
+            <LibIcon name="star" size={14} /> Nilai maksimal {a.max_score}
+          </span>
+          <span className="flex items-center gap-1">
+            <LibIcon name="user" size={14} /> Instructor: {instructor}
+          </span>
+        </div>
       </Card>
-
-      {locked && (
-        <Card className="flex flex-col gap-3 border-success/40 bg-success-light/40">
-          <div className="flex items-center gap-3">
-            <span className="grid size-12 place-items-center rounded-full bg-success text-white">
-              <Star className="size-6" />
-            </span>
-            <div>
-              <p className="text-sm text-muted">Your score</p>
-              <p className="text-2xl font-bold text-ink">
-                {submission?.score} / {a.max_score}
-              </p>
-            </div>
-          </div>
-          <div>
-            <p className="text-[13px] font-semibold text-ink">Instructor feedback</p>
-            <p className="whitespace-pre-line text-sm text-ink">{submission?.feedback || "No feedback provided."}</p>
-          </div>
-        </Card>
-      )}
-
-      <Card className="flex flex-col gap-4">
-        <CardHeader title="Your Submission" />
-        {fileLink && (
-          <a href={fileLink} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg border border-line p-3 hover:border-primary">
-            <FileText className="size-5 text-primary" />
-            <span className="flex-1 truncate text-[13px] font-medium text-ink">{fileName}</span>
-            <Download className="size-4 text-muted" />
-          </a>
-        )}
-        {submission?.note && locked && <p className="whitespace-pre-line text-sm text-ink">{submission.note}</p>}
-        {!locked && (
-          <form action={saveSubmission} className="flex flex-col gap-4">
-            <input type="hidden" name="assignment_id" value={a.id} />
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-ink">{fileLink ? "Replace file" : "Upload file"}</span>
-              <input
-                type="file"
-                name="file"
-                className="rounded-lg border border-dashed border-line bg-canvas p-4 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-white"
-              />
-              <span className="text-xs text-muted">PDF, DOCX, DWG, ZIP, images — max 50 MB.</span>
-            </label>
-            <TextareaField label="Notes for instructor" name="note" defaultValue={submission?.note ?? ""} placeholder="Optional" />
-            <div className="flex flex-wrap gap-2">
-              <SubmitIntent intent="submit" label={submission?.status === "submitted" ? "Update Submission" : "Submit Assignment"} />
-              {submission?.status !== "submitted" && <SubmitIntent intent="draft" label="Save Draft" variant="outline" />}
-            </div>
-          </form>
-        )}
-        {submission && !locked && (
-          <form action={deleteSubmission}>
-            <input type="hidden" name="assignment_id" value={a.id} />
-            <ConfirmSubmit variant="link" message="Delete your submission? This cannot be undone.">
-              Delete submission
-            </ConfirmSubmit>
-          </form>
-        )}
-        {!submission && state === "overdue" && (
-          <p className="flex items-center gap-2 text-[13px] text-danger">
-            <CalendarClock className="size-4" /> The deadline has passed, but you can still submit — late submissions are marked by the submission time.
-          </p>
-        )}
+      <Card className="flex flex-col gap-3">
+        <CardHeader title="Instruksi" />
+        <p className="whitespace-pre-line text-[13px] leading-6 text-ink">{a.description || "Belum ada instruksi."}</p>
       </Card>
     </PageLayout>
   );
 }
 
-function SubmitIntent({ intent, label, variant }: { intent: string; label: string; variant?: "outline" }) {
+function FileRow({ href, name, meta }: { href: string; name: string; meta?: string }) {
   return (
-    <SubmitButton variant={variant} pendingText="Saving..." intent={intent}>
-      {label}
-    </SubmitButton>
-  );
-}
-
-function Info({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 border-b border-line pb-2.5 last:border-0">
-      <span className="text-xs text-muted">{label}</span>
-      <span className="text-[13px] font-medium text-ink">{children}</span>
-    </div>
+    <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg border border-line p-2.5 hover:border-primary">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-danger-light text-danger">
+        <LibIcon name="file" size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[13px] font-medium text-navy-dark">{name}</span>
+        {meta && <span className="text-xs text-muted">{meta}</span>}
+      </span>
+      <span className="grid size-7 place-items-center rounded-md bg-primary-light text-primary">
+        <LibIcon name="download" size={14} />
+      </span>
+    </a>
   );
 }

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, CircleHelp, Eye, FileText, Lightbulb, MessageSquare, MessagesSquare, Plus, ShieldCheck, Users } from "lucide-react";
+import { CheckCircle2, Eye, MessageSquare, Plus, ShieldCheck } from "lucide-react";
+import { DiscussionModal } from "@/components/discussion/DiscussionForm";
 import { DISCUSSION_TYPE, Tag, TypeBadge, type DiscussionType } from "@/components/discussion/shared";
 import { Avatar } from "@/components/ui/Avatar";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
+import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { FilterBar } from "@/components/ui/FilterBar";
-import { Flash } from "@/components/ui/Flash";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Pagination, pageParam, paginate } from "@/components/ui/Pagination";
 import { Tabs } from "@/components/ui/Tabs";
@@ -15,6 +16,7 @@ import { requireUser } from "@/lib/auth";
 import { getCatalog } from "@/lib/data/courses";
 import { createClient } from "@/lib/supabase/server";
 import { cn, relativeTime } from "@/lib/utils";
+import { saveDiscussion } from "./actions";
 
 export const metadata: Metadata = { title: "Discussion" };
 
@@ -38,11 +40,11 @@ interface Row {
 export default async function DiscussionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: Tab; q?: string; type?: string; course?: string; sort?: string; page?: string; ok?: string }>;
+  searchParams: Promise<{ tab?: Tab; q?: string; type?: string; course?: string; sort?: string; page?: string; new?: string; edit?: string }>;
 }) {
   const sp = await searchParams;
   const tab: Tab = sp.tab ?? "all";
-  const { user } = await requireUser();
+  const { user, profile } = await requireUser();
   const supabase = await createClient();
   const [{ data }, { data: marks }, courses] = await Promise.all([
     supabase
@@ -63,7 +65,7 @@ export default async function DiscussionPage({
     if (tab === "unanswered" && replies(r) > 0) return false;
     if (tab === "resolved" && !r.is_resolved) return false;
     if (q && !`${r.title} ${r.body} ${r.tags.join(" ")}`.toLowerCase().includes(q)) return false;
-    if (sp.type && r.type !== sp.type) return false;
+    if (sp.type && !sp.new && r.type !== sp.type) return false;
     if (sp.course && r.course?.id !== sp.course) return false;
     return true;
   });
@@ -84,18 +86,53 @@ export default async function DiscussionPage({
   const page = pageParam(sp.page);
   const tabHref = (t: Tab) => (t === "all" ? "/discussion" : `/discussion?tab=${t}`);
 
+  const base = { ...sp, new: undefined, edit: undefined };
+  const closeHref = clearParam("/discussion", base, "new");
+  const clearHref = clearParam("/discussion", base);
+  const editing = sp.edit ? rows.find((r) => r.id === sp.edit && (r.author?.id === user.id || profile.role !== "learner")) : undefined;
+  const modal =
+    sp.new || editing ? (
+      <DiscussionModal
+        action={saveDiscussion}
+        courses={courses}
+        closeHref={closeHref}
+        initial={editing ? { id: editing.id, title: editing.title, body: editing.body, type: editing.type, course_id: editing.course?.id, tags: editing.tags } : { type: sp.type }}
+      />
+    ) : null;
+  const newHref = (type?: string) => `/discussion?new=1${type ? `&type=${type}` : ""}`;
+  const header = <PageHeader title="Discussion" description="Ask questions, share knowledge, and learn together with your peers and instructors." />;
+
+  if (rows.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="message"
+          title="Belum ada diskusi"
+          description="Mulai diskusi pertama untuk bertanya atau berbagi pengalaman dengan peserta lain."
+          action={
+            <LinkButton href={newHref()} variant="outline" scroll={false}>
+              + Mulai Diskusi
+            </LinkButton>
+          }
+        />
+        {modal}
+      </div>
+    );
+  }
+
   return (
     <PageLayout
-      header={<PageHeader title="Discussion" description="Ask questions, share knowledge, and learn together with your peers and instructors." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3.5">
             <CardHeader title="Discussion Overview" size="md" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Stat icon={<MessagesSquare className="size-5 text-primary" />} value={rows.length} label="Total Discussions" />
-              <Stat icon={<CircleHelp className="size-5 text-accent" />} value={rows.filter((r) => r.type === "question").length} label="Questions" />
-              <Stat icon={<CheckCircle2 className="size-5 text-success" />} value={rows.filter((r) => r.is_resolved).length} label="Resolved" />
-              <Stat icon={<MessageSquare className="size-5 text-purple" />} value={rows.filter((r) => replies(r) === 0).length} label="Unanswered" />
+              <Stat icon="message" tone="bg-primary-light text-primary" value={rows.length} label="Total Discussions" />
+              <Stat icon="help" tone="bg-accent-light text-accent" value={rows.filter((r) => r.type === "question").length} label="Questions" />
+              <Stat icon="check" tone="bg-success-light text-success" value={rows.filter((r) => r.is_resolved).length} label="Resolved" />
+              <Stat icon="message" tone="bg-purple-light text-purple" value={rows.filter((r) => replies(r) === 0).length} label="Unanswered" />
             </div>
           </Card>
           <Card className="flex flex-col gap-2.5">
@@ -141,12 +178,11 @@ export default async function DiscussionPage({
         </>
       }
     >
-      <Flash ok={sp.ok} />
       <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        <QuickAction href="/discussion/new?type=question" icon={<CircleHelp className="size-5" />} tone="bg-primary" title="Ask a Question" text="Get help from instructors and peers" />
-        <QuickAction href="/discussion/new?type=discussion" icon={<Users className="size-5" />} tone="bg-primary-light text-primary" title="Start a Discussion" text="Share ideas and best practices" />
-        <QuickAction href="/discussion/new?type=resource" icon={<FileText className="size-5" />} tone="bg-success-light text-success" title="Share a Resource" text="Upload links or references" />
-        <QuickAction href="/discussion/new?type=feedback" icon={<Lightbulb className="size-5" />} tone="bg-accent-light text-accent" title="Give Feedback" text="Help improve the course" />
+        <QuickAction href={newHref("question")} icon="message" tone="bg-primary text-white" title="Ask a Question" text="Get help from instructors and peers" />
+        <QuickAction href={newHref("discussion")} icon="users" tone="bg-primary text-white" title="Start a Discussion" text="Share ideas and best practices" />
+        <QuickAction href={newHref("resource")} icon="file" tone="bg-success text-white" title="Share a Resource" text="Upload files, links, or references" />
+        <QuickAction href={newHref("feedback")} icon="lightbulb" tone="bg-accent-light text-accent" title="Give Feedback" text="Help improve the course" />
       </div>
       <Card className="flex flex-col gap-4">
         <Tabs
@@ -169,12 +205,17 @@ export default async function DiscussionPage({
               ]}
             />
           </div>
-          <LinkButton href="/discussion/new">
+          <LinkButton href={newHref()} scroll={false}>
             <Plus className="size-4" /> New Discussion
           </LinkButton>
         </div>
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
         {list.length === 0 ? (
-          <EmptyState title="No discussions found" description="Start a new discussion to get the conversation going." />
+          sp.q ? (
+            <NoResults query={sp.q} clearHref={clearHref} />
+          ) : (
+            <EmptyState icon="message" title="Tidak ada diskusi di sini" description="Coba pilih tab atau filter lain." className="py-12" />
+          )
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {paginate(list, page, PAGE_SIZE).map((r) => (
@@ -191,9 +232,11 @@ export default async function DiscussionPage({
                 </div>
                 <div className="min-w-0 flex-1">
                   <Link href={`/discussion/${r.id}`} className="text-[15px] font-semibold text-navy hover:underline">
-                    {r.title}
+                    <Highlight text={r.title} query={sp.q} />
                   </Link>
-                  <p className="line-clamp-2 text-[13px] text-muted">{r.body}</p>
+                  <p className="line-clamp-2 text-[13px] text-muted">
+                    <Highlight text={r.body} query={sp.q} />
+                  </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {r.is_resolved && (
                       <span className="flex items-center gap-1 rounded-md bg-success-light px-2 py-0.5 text-[11px] font-medium text-success">
@@ -220,33 +263,36 @@ export default async function DiscussionPage({
             ))}
           </ul>
         )}
-        <Pagination page={page} pageSize={PAGE_SIZE} total={list.length} basePath="/discussion" params={sp} noun="discussions" />
+        <Pagination page={page} pageSize={PAGE_SIZE} total={list.length} basePath="/discussion" params={base} noun="discussions" />
       </Card>
+      {modal}
     </PageLayout>
   );
 }
 
-function QuickAction({ href, icon, tone, title, text }: { href: string; icon: React.ReactNode; tone: string; title: string; text: string }) {
+function QuickAction({ href, icon, tone, title, text }: { href: string; icon: LibIconName; tone: string; title: string; text: string }) {
   return (
-    <Link href={href} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5 hover:border-primary">
-      <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl text-white", tone)}>{icon}</span>
+    <Link href={href} scroll={false} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5 hover:border-primary">
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", tone)}>
+        <LibIcon name={icon} size={20} />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-ink">{title}</p>
+        <p className="text-[13px] font-semibold text-navy-dark">{title}</p>
         <p className="text-xs text-muted">{text}</p>
       </div>
-      <ArrowRight className="size-4 text-primary" />
+      <LibIcon name="arrow-right" size={16} className="text-primary" />
     </Link>
   );
 }
 
-function Stat({ icon, value, label }: { icon: React.ReactNode; value: number; label: string }) {
+function Stat({ icon, tone, value, label }: { icon: LibIconName; tone: string; value: number; label: string }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-line p-2.5">
-      {icon}
-      <div>
-        <p className="text-lg font-bold text-ink">{value}</p>
-        <p className="text-[11px] text-muted">{label}</p>
-      </div>
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5">
+      <span className={cn("grid size-8 place-items-center rounded-lg", tone)}>
+        <LibIcon name={icon} size={16} />
+      </span>
+      <p className="text-lg font-bold text-ink">{value}</p>
+      <p className="text-[11px] text-muted">{label}</p>
     </div>
   );
 }

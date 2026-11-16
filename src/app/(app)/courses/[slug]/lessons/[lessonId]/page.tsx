@@ -11,15 +11,10 @@ import { requireUser } from "@/lib/auth";
 import { flattenLessons, getCourseBySlug } from "@/lib/data/courses";
 import { signedUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
-import { cn, formatDuration } from "@/lib/utils";
+import { cn, formatDuration, youtubeEmbed } from "@/lib/utils";
 import { setLessonComplete } from "../../../actions";
 
 export const metadata: Metadata = { title: "Lesson" };
-
-function youtubeEmbed(url: string) {
-  const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
-  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
-}
 
 export default async function LessonPage({ params }: { params: Promise<{ slug: string; lessonId: string }> }) {
   const { slug, lessonId } = await params;

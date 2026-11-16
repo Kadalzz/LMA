@@ -3,17 +3,21 @@ import Link from "next/link";
 import { ArrowRight, BookOpenText, ChevronRight, CircleCheck, Eye, FileText, Lightbulb, Mail, MessageCircle, MessageSquareText, Phone, PlayCircle, ShieldCheck, Ticket, Monitor } from "lucide-react";
 import { Badge, categoryVariant } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { EmptyPanel, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
+import { LinkButton } from "@/components/ui/Button";
+import { TicketModal } from "@/components/learner/TicketForm";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { requireUser } from "@/lib/auth";
 import { FAQ, HELP_TOPICS } from "@/lib/data/help";
 import { getSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { createTicket } from "./actions";
 
 export const metadata: Metadata = { title: "Help & Support" };
 
-export default async function HelpPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string }> }) {
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; ticket?: string }> }) {
   const sp = await searchParams;
   await requireUser();
   const supabase = await createClient();
@@ -28,9 +32,34 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     : null;
   const count = (key: string) => articles.filter((a) => a.category.startsWith(key.split(" ")[0]!)).length;
 
+  const base = { ...sp, ticket: undefined };
+  const ticketHref = `/help?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ticket: "1" })}`;
+  const clearHref = clearParam("/help", base);
+  const modal = sp.ticket ? <TicketModal action={createTicket} categories={HELP_TOPICS.map((t) => t.key)} closeHref={clearParam("/help", base, "ticket")} /> : null;
+  const header = <PageHeader title="Help & Support" description="Get the help you need to make the most of your learning experience." />;
+
+  if (articles.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="help"
+          title="Artikel tidak ditemukan"
+          description="Coba kata kunci lain, atau hubungi tim support kami."
+          action={
+            <LinkButton href={ticketHref} variant="outline" scroll={false}>
+              Hubungi Support
+            </LinkButton>
+          }
+        />
+        {modal}
+      </div>
+    );
+  }
+
   return (
     <PageLayout
-      header={<PageHeader title="Help & Support" description="Get the help you need to make the most of your learning experience." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3">
@@ -42,7 +71,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
             <Contact href={`mailto:${settings.organization.email}`} icon={<Mail className="size-5" />} tone="bg-primary-light text-primary" title="Email Support" text={`${settings.organization.email} · Response within 24 hours`} />
             <Contact href={`mailto:${settings.organization.email}?subject=Live%20chat`} icon={<MessageCircle className="size-5" />} tone="bg-success-light text-success" title="Live Chat" text="Mon – Fri, 08:00 – 17:00 WIB" />
             <Contact href="tel:+62211234567" icon={<Phone className="size-5" />} tone="bg-purple-light text-purple" title="Phone Support" text="+62 21 1234 5678 · Mon – Fri, 08:00 – 17:00 WIB" />
-            <Contact href="/help/tickets/new" icon={<Ticket className="size-5" />} tone="bg-primary-light text-primary" title="Submit a Support Ticket" text="Track your issue and get updates" />
+            <Contact href={ticketHref} icon={<Ticket className="size-5" />} tone="bg-primary-light text-primary" title="Submit a Support Ticket" text="Track your issue and get updates" />
           </Card>
           <Card className="flex flex-col gap-3">
             <CardHeader title="System Status" size="md" />
@@ -66,7 +95,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       }
     >
       <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        <Action href="/help/tickets/new" icon={<MessageSquareText className="size-5" />} tone="bg-primary" title="Submit a Ticket" text="Get technical or course support" />
+        <Action href={ticketHref} icon={<MessageSquareText className="size-5" />} tone="bg-primary" title="Submit a Ticket" text="Get technical or course support" />
         <Action href="/help/tickets" icon={<Ticket className="size-5" />} tone="bg-success" title="My Tickets" text="Track your support requests" />
         <Action href="/help/articles" icon={<BookOpenText className="size-5" />} tone="bg-purple" title="Browse Help Center" text="Find answers in our knowledge base" />
         <Action href="#faq" icon={<Lightbulb className="size-5" />} tone="bg-accent" title="FAQ" text="Quick answers to common questions" />
@@ -74,12 +103,20 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <Card className="flex flex-col gap-4">
         <FilterBar placeholder='Search help articles, e.g. "how to join live session", "certificate", "login"...' />
         {results ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-muted">{results.length} articles found</p>
-            {results.map((a) => (
-              <ArticleRow key={a.id} index={0} a={a} />
-            ))}
-          </div>
+          results.length === 0 ? (
+            sp.q ? (
+              <NoResults query={sp.q} clearHref={clearHref} description="Coba kata kunci lain, atau hubungi tim support kami." />
+            ) : (
+              <NoResults query={sp.category ?? ""} clearHref={clearHref} />
+            )
+          ) : (
+            <div className="flex flex-col gap-2">
+              {sp.q ? <SearchSummary count={results.length} query={sp.q} clearHref={clearHref} /> : <p className="text-sm text-muted">{results.length} articles found</p>}
+              {results.map((a) => (
+                <ArticleRow key={a.id} index={0} a={a} query={sp.q} />
+              ))}
+            </div>
+          )
         ) : (
           <>
             <CardHeader title="Help Topics" href="/help/articles" linkLabel="View All Articles" />
@@ -123,17 +160,22 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           </details>
         ))}
       </Card>
+      {modal}
     </PageLayout>
   );
 }
 
-function ArticleRow({ index, a }: { index: number; a: { slug: string; title: string; body: string; category: string; view_count: number } }) {
+function ArticleRow({ index, a, query }: { index: number; a: { slug: string; title: string; body: string; category: string; view_count: number }; query?: string }) {
   return (
     <Link href={`/help/articles/${a.slug}`} className="flex items-center gap-4 rounded-lg border border-line px-4 py-3 hover:border-primary">
       {index > 0 && <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-light text-sm font-bold text-primary">{index}</span>}
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold text-ink">{a.title}</p>
-        <p className="line-clamp-1 text-xs text-muted">{a.body}</p>
+        <p className="text-[14px] font-semibold text-ink">
+          <Highlight text={a.title} query={query} />
+        </p>
+        <p className="line-clamp-1 text-xs text-muted">
+          <Highlight text={a.body} query={query} />
+        </p>
       </div>
       <span className="hidden items-center gap-1 text-xs text-muted sm:flex">
         <Eye className="size-3.5" /> {a.view_count.toLocaleString()} views
@@ -161,14 +203,14 @@ function Action({ href, icon, tone, title, text }: { href: string; icon: React.R
 
 function Contact({ href, icon, tone, title, text }: { href: string; icon: React.ReactNode; tone: string; title: string; text: string }) {
   return (
-    <a href={href} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-canvas">
+    <Link href={href} scroll={false} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-canvas">
       <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", tone)}>{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold text-ink">{title}</p>
         <p className="text-xs text-muted">{text}</p>
       </div>
       <ChevronRight className="size-4 text-muted" />
-    </a>
+    </Link>
   );
 }
 

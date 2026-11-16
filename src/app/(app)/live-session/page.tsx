@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { Calendar, Clock, MessageCircleQuestion, MonitorPlay, Radio, User, Users, Video } from "lucide-react";
+import { Calendar, Check, Clock, MonitorPlay, Radio, User, Users, Video } from "lucide-react";
 import { levelVariant } from "@/components/course/CatalogCard";
 import { MiniCalendar } from "@/components/learner/MiniCalendar";
 import { dayKey } from "@/components/learner/widgets";
 import { Badge, categoryVariant } from "@/components/ui/Badge";
-import { buttonClass } from "@/components/ui/Button";
+import { LinkButton, buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
+import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { FilterBar } from "@/components/ui/FilterBar";
-import { Flash } from "@/components/ui/Flash";
-import { SubmitButton } from "@/components/ui/Form";
+import { ConfirmSubmit, SubmitButton } from "@/components/ui/Form";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
 import { requireUser } from "@/lib/auth";
@@ -77,9 +77,33 @@ export default async function LiveSessionPage({
 
   const tabHref = (t: Tab) => (t === "upcoming" ? "/live-session" : `/live-session?tab=${t}`);
 
+  const header = <PageHeader title="Live Session" description="Join live classes, webinars, and interactive training sessions with our experts." />;
+  const filtered = Boolean(sp.q || sp.category || sp.level);
+  const clearHref = clearParam("/live-session", sp);
+
+  if (tab === "upcoming" && upcoming.length === 0 && !filtered) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel
+          icon="video"
+          title="Belum ada sesi live terjadwal"
+          description="Sesi live berikutnya akan diumumkan di sini. Sambil menunggu, tonton rekaman sesi sebelumnya."
+          action={
+            past.length > 0 && (
+              <LinkButton href="/live-session?tab=past" variant="outline">
+                Lihat Rekaman
+              </LinkButton>
+            )
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <PageLayout
-      header={<PageHeader title="Live Session" description="Join live classes, webinars, and interactive training sessions with our experts." />}
+      header={header}
       aside={
         <>
           <Card className="flex flex-col gap-3.5">
@@ -97,9 +121,9 @@ export default async function LiveSessionPage({
                   <p className="text-xs text-muted">{formatDate(s.starts_at)}</p>
                 </div>
                 {s.recording_url && (
-                  <a href={s.recording_url} target="_blank" rel="noreferrer" className={buttonClass({ variant: "outline", size: "sm" })}>
+                  <LinkButton href={`/live-session/${s.id}/recording`} variant="outline" size="sm">
                     Watch
-                  </a>
+                  </LinkButton>
                 )}
               </div>
             ))}
@@ -107,7 +131,6 @@ export default async function LiveSessionPage({
         </>
       }
     >
-      <Flash ok={sp.ok} error={sp.error} />
       <Card className="flex flex-col gap-4">
         <Tabs
           items={[
@@ -123,8 +146,18 @@ export default async function LiveSessionPage({
             { name: "level", label: "All Levels", options: (Object.keys(LEVEL_LABEL) as CourseLevel[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] })) },
           ]}
         />
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
         {list.length === 0 ? (
-          <EmptyState title="No sessions found" description={tab === "registrations" ? "Register for an upcoming session to see it here." : "Check back later for new sessions."} />
+          sp.q ? (
+            <NoResults query={sp.q} clearHref={clearHref} />
+          ) : (
+            <EmptyState
+              icon="video"
+              title={tab === "registrations" ? "Belum ada sesi yang kamu ikuti" : tab === "past" ? "Belum ada sesi sebelumnya" : "Sesi tidak ditemukan"}
+              description={tab === "registrations" ? "Daftar ke sesi mendatang agar muncul di sini." : "Coba ubah filter yang dipilih."}
+              className="py-12"
+            />
+          )
         ) : (
           list.map((s) => {
             const start = new Date(s.starts_at).getTime();
@@ -142,7 +175,9 @@ export default async function LiveSessionPage({
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <p className="text-[17px] font-bold text-ink">{s.title}</p>
+                  <p className="text-[17px] font-bold text-ink">
+                    <Highlight text={s.title} query={sp.q} />
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {s.category && <Badge variant={categoryVariant(s.category.name)}>{s.category.name}</Badge>}
                     <Badge variant={levelVariant(s.level)}>{LEVEL_LABEL[s.level]}</Badge>
@@ -167,15 +202,19 @@ export default async function LiveSessionPage({
                 </div>
                 <div className="flex shrink-0 flex-col items-stretch justify-center gap-2 md:w-44">
                   {isLive && <Badge variant="red" className="justify-center">● Live Now</Badge>}
-                  {soon && <Badge variant="red" className="justify-center">Live Soon</Badge>}
+                  {soon && (
+                    <Badge variant="red" className="justify-center gap-1">
+                      <Radio className="size-3" /> Live Soon
+                    </Badge>
+                  )}
                   <p className="flex items-center justify-center gap-1 text-xs text-muted">
                     <Users className="size-3.5" /> {countMap.get(s.id) ?? 0} registered
                   </p>
                   {tab === "past" ? (
                     s.recording_url ? (
-                      <a href={s.recording_url} target="_blank" rel="noreferrer" className={buttonClass({ variant: "outline" })}>
+                      <LinkButton href={`/live-session/${s.id}/recording`} variant="outline">
                         <Video className="size-4" /> Watch Recording
-                      </a>
+                      </LinkButton>
                     ) : (
                       <span className="text-center text-xs text-muted">Recording not available</span>
                     )
@@ -188,15 +227,27 @@ export default async function LiveSessionPage({
                     </form>
                   ) : registered.has(s.id) ? (
                     <>
-                      <Badge variant="green" className="justify-center">Registered</Badge>
-                      <form action={cancelSession}>
+                      <span className={buttonClass({ variant: "success", className: "pointer-events-none" })}>
+                        <Check className="size-4" /> Terdaftar
+                      </span>
+                      <form action={cancelSession} className="text-center">
                         <input type="hidden" name="session_id" value={s.id} />
-                        <button className="w-full text-xs font-medium text-danger hover:underline">Cancel registration</button>
+                        <input type="hidden" name="title" value={s.title} />
+                        <ConfirmSubmit
+                          variant="link"
+                          className="text-xs"
+                          title="Batalkan pendaftaran?"
+                          message={`Kamu tidak akan lagi terdaftar di "${s.title}".`}
+                          confirmLabel="Ya, Batalkan"
+                        >
+                          Batalkan pendaftaran
+                        </ConfirmSubmit>
                       </form>
                     </>
                   ) : (
                     <form action={registerSession}>
                       <input type="hidden" name="session_id" value={s.id} />
+                      <input type="hidden" name="title" value={s.title} />
                       <SubmitButton variant="outline" className="w-full" pendingText="Registering...">
                         Register Now
                       </SubmitButton>
@@ -208,21 +259,23 @@ export default async function LiveSessionPage({
           })
         )}
         <div className="grid gap-3 md:grid-cols-3">
-          <Feature icon={<Users className="size-5" />} tone="bg-primary" title="Interactive Learning" text="Ask questions directly to the instructor." />
-          <Feature icon={<MessageCircleQuestion className="size-5" />} tone="bg-accent" title="Live Q&A" text="Get answers to your questions in real time." />
-          <Feature icon={<Video className="size-5" />} tone="bg-purple" title="Recording Available" text="Recordings are available after the session." />
+          <Feature icon="video" tone="bg-primary" box="bg-primary-light" title="Interactive Learning" text="Tanya jawab langsung dengan instruktur." />
+          <Feature icon="help" tone="bg-accent" box="bg-accent-light" title="Live Q&A" text="Dapatkan jawaban untuk pertanyaan Anda." />
+          <Feature icon="play" tone="bg-purple" box="bg-purple-light" title="Recording Available" text="Rekaman akan tersedia setelah sesi selesai." />
         </div>
       </Card>
     </PageLayout>
   );
 }
 
-function Feature({ icon, tone, title, text }: { icon: React.ReactNode; tone: string; title: string; text: string }) {
+function Feature({ icon, tone, box, title, text }: { icon: LibIconName; tone: string; box: string; title: string; text: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-canvas p-3">
-      <span className={`grid size-10 shrink-0 place-items-center rounded-lg text-white ${tone}`}>{icon}</span>
+    <div className={`flex items-center gap-3 rounded-lg p-3 ${box}`}>
+      <span className={`grid size-10 shrink-0 place-items-center rounded-lg text-white ${tone}`}>
+        <LibIcon name={icon} size={20} />
+      </span>
       <div>
-        <p className="text-[13px] font-semibold text-ink">{title}</p>
+        <p className="text-[13px] font-semibold text-navy-dark">{title}</p>
         <p className="text-xs text-muted">{text}</p>
       </div>
     </div>

@@ -33,7 +33,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return {
       email,
       error: invalid ? "Email atau password salah." : error.message,
-      fieldErrors: invalid ? { email: "", password: "" } : undefined,
+      fieldErrors: invalid ? { email: "", password: "Password salah." } : undefined,
     };
   }
 

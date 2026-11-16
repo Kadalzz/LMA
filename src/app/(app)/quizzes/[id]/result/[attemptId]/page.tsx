@@ -1,96 +1,110 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { CheckCircle2, PartyPopper, RotateCcw, XCircle } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { SubmitButton } from "@/components/ui/Form";
+import { LibIcon } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Donut } from "@/components/ui/ProgressBar";
 import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { cn, formatDate, formatTime } from "@/lib/utils";
+import { getAttemptReview } from "@/lib/data/quizzes-review";
+import { formatDate, formatTime } from "@/lib/utils";
+import { startQuiz } from "../../../actions";
 
-export const metadata: Metadata = { title: "Quiz Result" };
+export const metadata: Metadata = { title: "Hasil Quiz" };
 
 export default async function QuizResult({ params }: { params: Promise<{ id: string; attemptId: string }> }) {
   const { id, attemptId } = await params;
-  await requireUser();
-  const supabase = await createClient();
-  const [{ data: quiz }, { data: attempt }, { data: questions }, { data: keys }] = await Promise.all([
-    supabase.from("quizzes").select("id, title, passing_score").eq("id", id).maybeSingle(),
-    supabase.from("quiz_attempts").select("id, answers, score, passed, started_at, submitted_at").eq("id", attemptId).maybeSingle(),
-    supabase.from("quiz_questions").select("id, question, options, position").eq("quiz_id", id).order("position"),
-    supabase.rpc("get_quiz_review", { p_attempt: attemptId }),
-  ]);
-  if (!quiz || !attempt) notFound();
+  const { user } = await requireUser();
+  const data = await getAttemptReview(id, attemptId, user.id);
+  if (!data) notFound();
+  const { quiz, attempt, items, right, score, history, attemptNumber } = data;
   if (!attempt.submitted_at) redirect(`/quizzes/${id}/take/${attemptId}`);
 
-  const answers = (attempt.answers ?? {}) as Record<string, number>;
-  const correct = new Map(((keys ?? []) as { question_id: string; correct_option: number }[]).map((k) => [k.question_id, k.correct_option]));
-  const list = questions ?? [];
-  const right = list.filter((q) => answers[q.id] === correct.get(q.id)).length;
-  const score = Math.round(Number(attempt.score));
+  const seconds = Math.max(0, Math.round((new Date(attempt.submitted_at).getTime() - new Date(attempt.started_at).getTime()) / 1000));
+  const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const passed = Boolean(attempt.passed);
 
   return (
     <PageLayout
       header={
         <PageHeader
-          title={attempt.passed ? "Quiz Passed" : "Quiz Not Passed"}
-          crumbs={[{ label: "Quizzes", href: "/quizzes" }, { label: quiz.title, href: `/quizzes/${id}` }, { label: "Result" }]}
-          banner={false}
+          title="Hasil Quiz"
+          description={quiz.title}
+          crumbs={[{ label: "Quizzes", href: "/quizzes" }, { label: quiz.title, href: `/quizzes/${id}` }, { label: "Hasil" }]}
         />
+      }
+      aside={
+        <Card className="flex flex-col gap-3">
+          <CardHeader title="Riwayat Percobaan" size="md" />
+          {history.map((h, i) => (
+            <div key={h.id} className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[13px] font-medium text-navy-dark">Percobaan {i + 1}</p>
+                <p className="text-xs text-muted">
+                  {formatDate(h.submitted_at!)}, {formatTime(h.submitted_at!)} WIB
+                </p>
+              </div>
+              <Badge variant={h.passed ? "green" : "red"}>{Math.round(Number(h.score))} / 100</Badge>
+            </div>
+          ))}
+        </Card>
       }
     >
       <Card className="flex flex-col items-center gap-4 py-8 text-center">
-        {attempt.passed ? <PartyPopper className="size-10 text-success" /> : <RotateCcw className="size-10 text-accent" />}
-        <Donut value={score} size={128} color={attempt.passed ? "var(--color-success)" : "var(--color-danger)"} />
-        <div>
-          <p className="text-xl font-bold text-ink">
-            {attempt.passed ? "Congratulations, you passed!" : "Keep practicing — you can try again."}
-          </p>
-          <p className="text-sm text-muted">
-            {right} of {list.length} correct · Passing score {quiz.passing_score}% · Submitted {formatDate(attempt.submitted_at)}{" "}
-            {formatTime(attempt.submitted_at)}
-          </p>
+        <Donut value={score} size={190} stroke={16} color={passed ? "var(--color-success)" : "var(--color-danger)"} label={<ScoreLabel score={score} />} />
+        <Badge variant={passed ? "green" : "red"} className="uppercase">
+          {passed ? "✓ Lulus" : "Belum Lulus"}
+        </Badge>
+        <h2 className="text-2xl font-bold text-navy-dark">{passed ? "Selamat, kamu lulus! 🎉" : "Belum lulus, tetap semangat!"}</h2>
+        <p className="text-[13px] text-muted">
+          {passed
+            ? `Kamu melampaui nilai minimum ${quiz.passing_score}. Nilai ini sudah tercatat di progres course.`
+            : `Nilai minimum lulus adalah ${quiz.passing_score}. Pelajari lagi materinya lalu coba kembali.`}
+        </p>
+        <div className="grid w-full gap-3 sm:grid-cols-4">
+          <Tile value={right} label="Benar" tone="text-success" />
+          <Tile value={items.length - right} label="Salah" tone="text-danger" />
+          <Tile value={duration} label="Waktu" tone="text-primary" />
+          <Tile value={`Ke-${attemptNumber}`} label="Percobaan" tone="text-purple" />
         </div>
-        <div className="flex gap-2">
-          <LinkButton href={`/quizzes/${id}`} variant="outline">
-            Back to quiz
+        <div className="flex gap-2.5">
+          <LinkButton href={`/quizzes/${id}/result/${attemptId}/review`} variant="outline" className="h-10">
+            Review Jawaban
           </LinkButton>
-          <LinkButton href="/quizzes">All quizzes</LinkButton>
+          {passed ? (
+            <LinkButton href="/quizzes" className="h-10">
+              Kembali ke Quizzes
+            </LinkButton>
+          ) : (
+            <form action={startQuiz}>
+              <input type="hidden" name="quiz_id" value={id} />
+              <SubmitButton className="h-10" pendingText="Menyiapkan...">
+                <LibIcon name="reset" size={14} /> Coba Lagi
+              </SubmitButton>
+            </form>
+          )}
         </div>
-      </Card>
-      <Card className="flex flex-col gap-4">
-        <CardHeader title="Review Answers" />
-        {list.map((q, i) => {
-          const mine = answers[q.id];
-          const key = correct.get(q.id);
-          const ok = mine === key;
-          return (
-            <div key={q.id} className="flex flex-col gap-2 rounded-xl border border-line p-4">
-              <p className="flex items-start gap-2 text-[15px] font-semibold text-ink">
-                {ok ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" /> : <XCircle className="mt-0.5 size-5 shrink-0 text-danger" />}
-                {i + 1}. {q.question}
-              </p>
-              <div className="flex flex-col gap-1.5 pl-7">
-                {((q.options ?? []) as string[]).map((opt, idx) => (
-                  <span
-                    key={idx}
-                    className={cn(
-                      "rounded-md px-3 py-2 text-sm",
-                      idx === key ? "bg-success-light font-medium text-success" : idx === mine ? "bg-danger-light text-danger" : "text-ink",
-                    )}
-                  >
-                    {String.fromCharCode(65 + idx)}. {opt}
-                    {idx === key && " ✓"}
-                    {idx === mine && idx !== key && " (your answer)"}
-                  </span>
-                ))}
-                {mine === undefined && <span className="text-xs text-muted">Not answered</span>}
-              </div>
-            </div>
-          );
-        })}
       </Card>
     </PageLayout>
+  );
+}
+
+function ScoreLabel({ score }: { score: number }) {
+  return (
+    <span className="flex flex-col items-center">
+      <span className="text-[44px] font-bold leading-none text-navy-dark">{score}</span>
+      <span className="text-xs text-muted">dari 100</span>
+    </span>
+  );
+}
+
+function Tile({ value, label, tone }: { value: React.ReactNode; label: string; tone: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1 rounded-lg bg-canvas py-4">
+      <span className="text-2xl font-bold text-navy-dark">{value}</span>
+      <span className={`text-xs ${tone}`}>{label}</span>
+    </div>
   );
 }

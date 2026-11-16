@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Bell } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SubmitButton } from "@/components/ui/Form";
@@ -40,7 +39,7 @@ export default async function NotificationsPage() {
       />
       <Card className="flex flex-col gap-1 p-2">
         {list.length === 0 ? (
-          <EmptyState icon={Bell} title="You're all caught up" description="New notifications will appear here." />
+          <EmptyState icon="bell" title="Belum ada notifikasi" description="Notifikasi baru akan muncul di sini." />
         ) : (
           list.map((n) => (
             <form key={n.id} action={openNotification}>

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CatalogCard } from "@/components/course/CatalogCard";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyPanel, EmptyState, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
+import { LibIcon, type LibIconName } from "@/components/ui/Icon";
+import { buttonClass } from "@/components/ui/Button";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Pagination, pageParam, paginate } from "@/components/ui/Pagination";
@@ -49,9 +51,20 @@ export default async function CoursesPage({
     count: catalog.filter((c) => c.level === l).length,
   }));
 
+  const header = <PageHeader title="Courses" description="Explore our learning resources to develop your skills and knowledge." />;
+
+  if (catalog.length === 0) {
+    return (
+      <div className="flex min-h-[calc(100vh-112px)] flex-col gap-4">
+        {header}
+        <EmptyPanel icon="book-open" title="Belum ada course" description="Course yang sudah dipublikasikan akan muncul di sini." />
+      </div>
+    );
+  }
+
   return (
     <PageLayout
-      header={<PageHeader title="Courses" description="Explore our learning resources to develop your skills and knowledge." />}
+      header={header}
       aside={
         <Card className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
@@ -97,13 +110,14 @@ export default async function CoursesPage({
         </Card>
       }
     >
+      <Card className="flex gap-1 overflow-x-auto p-2.5">
+        <CategoryChip href={href({ category: undefined })} active={!sp.category} label="All" icon="grid" tone="bg-primary text-white" />
+        {categories.map((c) => {
+          const look = categoryLook(c.slug);
+          return <CategoryChip key={c.id} href={href({ category: c.slug })} active={sp.category === c.slug} label={c.name} icon={look.icon} tone={look.tone} />;
+        })}
+      </Card>
       <Card className="flex flex-col gap-4">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <CategoryChip href={href({ category: undefined })} active={!sp.category} label="All" />
-          {categories.map((c) => (
-            <CategoryChip key={c.id} href={href({ category: c.slug })} active={sp.category === c.slug} label={c.name} />
-          ))}
-        </div>
         <FilterBar
           placeholder="Search courses..."
           selects={[
@@ -124,13 +138,28 @@ export default async function CoursesPage({
             },
           ]}
         />
-        <p className="text-sm text-muted">Showing {list.length} courses</p>
+        <p className="text-[13px] text-muted">Showing {list.length} courses</p>
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearParam("/courses", sp)} />}
         {list.length === 0 ? (
-          <EmptyState title="No courses found" description="Try a different keyword or clear the filters." />
+          sp.q ? (
+            <NoResults query={sp.q} clearHref={clearParam("/courses", sp)} />
+          ) : (
+            <EmptyState
+              icon="search"
+              title="Course tidak ditemukan"
+              description="Tidak ada course yang cocok dengan kata kunci atau filter. Coba ubah filter atau kata kunci."
+              className="py-12"
+              action={
+                <Link href="/courses" className={buttonClass({ variant: "outline" })}>
+                  Reset Filter
+                </Link>
+              }
+            />
+          )
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             {paginate(list, page, PAGE_SIZE).map((c) => (
-              <CatalogCard key={c.id} course={c} enrolled={counts.get(c.id) ?? 0} />
+              <CatalogCard key={c.id} course={c} enrolled={counts.get(c.id) ?? 0} query={sp.q} />
             ))}
           </div>
         )}
@@ -140,16 +169,33 @@ export default async function CoursesPage({
   );
 }
 
-function CategoryChip({ href, active, label }: { href: string; active: boolean; label: string }) {
+const CATEGORY_LOOKS: [RegExp, LibIconName, string][] = [
+  [/civil|infra/, "chart", "bg-success-light text-success"],
+  [/min/, "trending", "bg-accent-light text-accent"],
+  [/bim|digital|eng/, "folder", "bg-purple-light text-purple"],
+  [/it|data/, "database", "bg-primary-light text-primary"],
+  [/health|safety|hse|env/, "shield", "bg-success-light text-success"],
+  [/project|manage/, "clipboard", "bg-purple-light text-purple"],
+];
+
+function categoryLook(slug: string): { icon: LibIconName; tone: string } {
+  const hit = CATEGORY_LOOKS.find(([re]) => re.test(slug));
+  return hit ? { icon: hit[1], tone: hit[2] } : { icon: "lightbulb", tone: "bg-primary-light text-primary" };
+}
+
+function CategoryChip({ href, active, label, icon, tone }: { href: string; active: boolean; label: string; icon: LibIconName; tone: string }) {
   return (
     <Link
       href={href}
       className={cn(
-        "flex h-10 shrink-0 items-center rounded-lg border px-4 text-[13px] font-medium",
-        active ? "border-primary bg-primary-light text-primary" : "border-line bg-white text-ink hover:border-primary",
+        "flex min-w-[88px] flex-1 shrink-0 flex-col items-center gap-2 rounded-lg border px-2 py-2.5 text-center text-xs font-medium text-ink",
+        active ? "border-primary" : "border-transparent hover:border-line",
       )}
     >
-      {label}
+      <span className={cn("grid size-8 place-items-center rounded-lg", tone)}>
+        <LibIcon name={icon} size={16} />
+      </span>
+      <span className="leading-tight">{label}</span>
     </Link>
   );
 }

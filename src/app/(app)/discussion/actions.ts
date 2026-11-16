@@ -2,71 +2,69 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { FormState } from "@/components/ui/Form";
 import { requireUser } from "@/lib/auth";
+import { flash } from "@/lib/flash";
 import { createClient } from "@/lib/supabase/server";
 
 function readForm(formData: FormData) {
-  const tags = String(formData.get("tags") ?? "")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, 6);
   return {
     title: String(formData.get("title") ?? "").trim(),
     body: String(formData.get("body") ?? "").trim(),
     type: String(formData.get("type") ?? "discussion"),
     course_id: String(formData.get("course_id") ?? "") || null,
-    tags,
+    tags: String(formData.get("tags") ?? "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
   };
 }
 
-function invalid(v: ReturnType<typeof readForm>) {
-  if (v.title.length < 5) return "Title must be at least 5 characters.";
-  if (v.body.length < 10) return "Description must be at least 10 characters.";
-  return null;
-}
-
-export async function createDiscussion(formData: FormData) {
+export async function saveDiscussion(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireUser();
+  const id = String(formData.get("id") ?? "");
   const v = readForm(formData);
-  const err = invalid(v);
-  if (err) redirect(`/discussion/new?type=${v.type}&error=${encodeURIComponent(err)}`);
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("discussions").insert({ ...v, author_id: user.id }).select("id").single();
-  if (error || !data) redirect(`/discussion/new?error=${encodeURIComponent("Failed to save. Please try again.")}`);
-  revalidatePath("/discussion");
-  redirect(`/discussion/${data.id}?ok=${encodeURIComponent("Discussion posted.")}`);
-}
+  const fields: Record<string, string> = {};
+  if (v.title.length < 10) fields.title = "Judul minimal 10 karakter.";
+  if (!v.body) fields.body = "Isi diskusi wajib diisi.";
+  if (v.tags.length > 3) fields.tags = "Maksimal 3 tag.";
+  if (Object.keys(fields).length) return { fields, nonce: Date.now() };
 
-export async function updateDiscussion(formData: FormData) {
-  await requireUser();
-  const id = String(formData.get("id"));
-  const v = readForm(formData);
-  const err = invalid(v);
-  if (err) redirect(`/discussion/${id}/edit?error=${encodeURIComponent(err)}`);
   const supabase = await createClient();
-  const { error } = await supabase.from("discussions").update(v).eq("id", id);
-  if (error) redirect(`/discussion/${id}/edit?error=${encodeURIComponent("Failed to save. Please try again.")}`);
+  const { error } = id
+    ? await supabase.from("discussions").update(v).eq("id", id)
+    : await supabase.from("discussions").insert({ ...v, author_id: user.id });
+  if (error) {
+    return {
+      error: "Data belum tersimpan karena koneksi terputus. Isian kamu tetap aman.",
+      toast: { title: "Gagal menyimpan diskusi", message: "Koneksi ke server terputus. Isian kamu tidak hilang, silakan coba lagi." },
+      nonce: Date.now(),
+    };
+  }
   revalidatePath("/discussion");
-  redirect(`/discussion/${id}?ok=${encodeURIComponent("Discussion updated.")}`);
+  if (id) flash("/discussion", "ok", "Diskusi berhasil diperbarui", `Perubahan pada "${v.title}" sudah disimpan.`);
+  flash("/discussion", "ok", "Diskusi berhasil ditambahkan", `"${v.title}" sudah tampil di forum.`);
 }
 
 export async function deleteDiscussion(formData: FormData) {
   await requireUser();
   const id = String(formData.get("id"));
+  const title = String(formData.get("title") ?? "");
   const supabase = await createClient();
   const { error } = await supabase.from("discussions").delete().eq("id", id);
   revalidatePath("/discussion");
-  redirect(error ? `/discussion/${id}?error=${encodeURIComponent("Failed to delete.")}` : `/discussion?ok=${encodeURIComponent("Discussion deleted.")}`);
+  if (error) flash(`/discussion/${id}`, "error", "Gagal menghapus diskusi", "Diskusi masih tersimpan. Coba lagi beberapa saat.");
+  flash("/discussion", "ok", "Diskusi berhasil dihapus", `"${title}" beserta komentarnya sudah dihapus.`);
 }
 
 export async function addReply(formData: FormData) {
   const { user } = await requireUser();
   const id = String(formData.get("discussion_id"));
   const body = String(formData.get("body") ?? "").trim();
-  if (!body) redirect(`/discussion/${id}?error=${encodeURIComponent("Reply cannot be empty.")}`);
+  if (!body) flash(`/discussion/${id}`, "error", "Jawaban masih kosong", "Tulis jawabanmu sebelum mengirim.");
   const supabase = await createClient();
-  await supabase.from("discussion_replies").insert({ discussion_id: id, author_id: user.id, body });
+  const { error } = await supabase.from("discussion_replies").insert({ discussion_id: id, author_id: user.id, body });
+  if (error) flash(`/discussion/${id}`, "error", "Gagal mengirim jawaban", "Coba lagi beberapa saat lagi.");
   revalidatePath(`/discussion/${id}`);
   redirect(`/discussion/${id}#replies`);
 }

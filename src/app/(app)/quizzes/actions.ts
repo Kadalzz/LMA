@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { flash } from "@/lib/flash";
 import { createClient } from "@/lib/supabase/server";
 
 export async function startQuiz(formData: FormData) {
@@ -19,7 +20,7 @@ export async function startQuiz(formData: FormData) {
   let attemptId = open?.id as string | undefined;
   if (!attemptId) {
     const { data, error } = await supabase.from("quiz_attempts").insert({ quiz_id: quizId, user_id: user.id }).select("id").single();
-    if (error || !data) redirect(`/quizzes/${quizId}?error=${encodeURIComponent("Could not start the quiz.")}`);
+    if (error || !data) flash(`/quizzes/${quizId}`, "error", "Gagal memulai quiz", "Coba lagi beberapa saat lagi.");
     attemptId = data.id;
   }
   redirect(`/quizzes/${quizId}/take/${attemptId}`);
@@ -40,7 +41,7 @@ export async function submitQuiz(quizId: string, attemptId: string, answers: Rec
   await requireUser();
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_quiz", { p_attempt: attemptId, p_answers: answers });
-  if (error) redirect(`/quizzes/${quizId}?error=${encodeURIComponent(error.message)}`);
+  if (error) flash(`/quizzes/${quizId}`, "error", "Gagal mengumpulkan quiz", "Jawaban kamu tersimpan. Coba kumpulkan lagi.");
   revalidatePath("/quizzes");
   redirect(`/quizzes/${quizId}/result/${attemptId}`);
 }
