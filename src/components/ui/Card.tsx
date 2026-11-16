@@ -2,8 +2,12 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Icon } from "./Icon";
 
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-xl border border-line bg-white p-5", className)}>{children}</div>;
+export function Card({ className, id, children }: { className?: string; id?: string; children: React.ReactNode }) {
+  return (
+    <div id={id} className={cn("rounded-xl border border-line bg-white p-5", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function CardHeader({

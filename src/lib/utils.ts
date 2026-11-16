@@ -79,3 +79,8 @@ export function fromLocalInput(value: FormDataEntryValue | null) {
   if (!v) return null;
   return new Date(`${v}:00+07:00`).toISOString();
 }
+
+export function youtubeEmbed(url: string) {
+  const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
+  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
+}

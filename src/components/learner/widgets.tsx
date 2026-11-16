@@ -1,4 +1,5 @@
 import { LinkButton } from "@/components/ui/Button";
+import { Highlight } from "@/components/ui/EmptyState";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
 import { Icon } from "@/components/ui/Icon";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -20,7 +21,7 @@ export const ENROLLMENT_STATUS: Record<
 
 export const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
-export function CourseProgressCard({ enrollment, footer }: { enrollment: Enrollment; footer?: React.ReactNode }) {
+export function CourseProgressCard({ enrollment, footer, query }: { enrollment: Enrollment; footer?: React.ReactNode; query?: string }) {
   const c = enrollment.course!;
   const s = ENROLLMENT_STATUS[enrollment.status];
   const pct = Math.round(Number(enrollment.progress_percent));
@@ -33,7 +34,9 @@ export function CourseProgressCard({ enrollment, footer }: { enrollment: Enrollm
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 px-3">
-        <p className="line-clamp-2 text-[15px] font-bold leading-[19px] text-ink">{c.title}</p>
+        <p className="line-clamp-2 text-[15px] font-bold leading-[19px] text-ink">
+          <Highlight text={c.title} query={query} />
+        </p>
         <p className="whitespace-pre text-xs text-muted">
           {`${c.modules[0]?.count ?? 0} Modules  |  ${formatDuration(c.duration_minutes)}`}
         </p>

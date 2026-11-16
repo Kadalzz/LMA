@@ -6,6 +6,7 @@ const VARIANTS = {
   outline: "border border-primary bg-white text-primary hover:bg-primary-light",
   soft: "bg-primary-light text-primary hover:bg-[#d6e5fb]",
   accent: "bg-accent text-white hover:bg-[#ec7f00]",
+  success: "bg-success text-white hover:bg-[#13893f]",
   danger: "bg-danger text-white hover:bg-[#c62f2b]",
   ghost: "text-ink hover:bg-canvas",
 } as const;

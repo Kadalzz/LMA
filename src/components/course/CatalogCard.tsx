@@ -3,6 +3,7 @@ import { Badge, categoryVariant } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { CourseThumbnail, sceneForCategory } from "@/components/ui/CourseThumbnail";
 import { Avatar } from "@/components/ui/Avatar";
+import { Highlight } from "@/components/ui/EmptyState";
 import { LEVEL_LABEL, type CatalogCourse } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
 
@@ -10,7 +11,7 @@ export function levelVariant(level: string) {
   return level === "beginner" ? "green" : level === "advanced" ? "purple" : level === "all_level" ? "gray" : "blue";
 }
 
-export function CatalogCard({ course, enrolled }: { course: CatalogCourse; enrolled?: number }) {
+export function CatalogCard({ course, enrolled, query }: { course: CatalogCourse; enrolled?: number; query?: string }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-white">
       <div className="relative h-[130px]">
@@ -31,8 +32,14 @@ export function CatalogCard({ course, enrolled }: { course: CatalogCourse; enrol
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3.5">
-        <p className="line-clamp-2 text-[15px] font-bold leading-[19px] text-ink">{course.title}</p>
-        {course.description && <p className="line-clamp-2 text-xs text-muted">{course.description}</p>}
+        <p className="line-clamp-2 text-[15px] font-bold leading-[19px] text-ink">
+          <Highlight text={course.title} query={query} />
+        </p>
+        {course.description && (
+          <p className="line-clamp-2 text-xs text-muted">
+            <Highlight text={course.description} query={query} />
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           <span className="flex items-center gap-1">
             <Layers className="size-3.5" /> {course.modules[0]?.count ?? 0} Modules

@@ -12,7 +12,7 @@ export const getCurrentUser = cache(async () => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, full_name, email, avatar_url, role, department, is_active")
+    .select("id, full_name, email, avatar_url, role, department, is_active, created_at")
     .eq("id", user.id)
     .single<Profile>();
 
@@ -26,6 +26,7 @@ export const getCurrentUser = cache(async () => {
       role: "learner" as Role,
       department: null,
       is_active: true,
+      created_at: user.created_at,
     },
   };
 });

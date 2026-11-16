@@ -14,23 +14,26 @@ export function PageHeader({
   crumbs,
   actions,
   banner = true,
+  plain = false,
 }: {
   title: string;
   description?: string;
   crumbs?: Crumb[];
   actions?: React.ReactNode;
   banner?: boolean;
+  plain?: boolean;
 }) {
   const trail: Crumb[] = [{ label: "Home", href: "/dashboard" }, ...(crumbs ?? [{ label: title }])];
+  if (plain) banner = false;
   return (
-    <div className="relative overflow-hidden rounded-[14px] border border-line bg-white">
+    <div className={cn("relative overflow-hidden", !plain && "rounded-[14px] border border-line bg-white")}>
       {banner && (
         <div className="absolute inset-y-0 right-0 hidden w-[55%] bg-linear-to-l from-navy-dark via-[#1552b8] to-transparent lg:block">
           <span className="absolute right-[38%] top-[55%] h-2 w-[420px] -rotate-6 rounded bg-white/10" />
           <span className="absolute right-[30%] top-[70%] h-2 w-[420px] -rotate-4 rounded bg-white/10" />
         </div>
       )}
-      <div className="relative flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <div className={cn("relative flex flex-wrap justify-between gap-4", plain ? "items-start px-2 pt-1" : "items-center px-6 py-5")}>
         <div className="min-w-0">
           <nav className="mb-1.5 flex flex-wrap items-center gap-1 text-[13px] text-muted">
             {trail.map((c, i) => (

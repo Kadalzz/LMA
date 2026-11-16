@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { Toaster } from "@/components/ui/Toast";
 import type { Profile } from "@/lib/types";
 import type { NotificationItem } from "./NotificationBell";
 import { Sidebar } from "./Sidebar";
@@ -30,6 +31,9 @@ export function AppShell({
           {banner}
           {children}
         </main>
+        <Suspense>
+          <Toaster />
+        </Suspense>
       </div>
     </div>
   );
