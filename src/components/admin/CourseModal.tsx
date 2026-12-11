@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/Button";
-import { ActionForm, ActionFormAlert, Field, RetryLabel, SelectField, SubmitButton, TextareaField, UploadField, type FormAction } from "@/components/ui/Form";
+import { ActionForm, ActionFormAlert, CheckboxField, Field, RetryLabel, SelectField, SubmitButton, TextareaField, UploadField, type FormAction } from "@/components/ui/Form";
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/Modal";
 import { LEVEL_LABEL, TYPE_LABEL, type CourseLevel, type CourseType } from "@/lib/types";
 
@@ -15,6 +15,9 @@ export interface CourseModalValues {
   level?: string;
   type?: string;
   thumbnail_name?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  requires_approval?: boolean;
 }
 
 export function CourseModal({
@@ -73,6 +76,11 @@ export function CourseModal({
               options={(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
             />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Tanggal Mulai" name="start_date" type="date" defaultValue={initial.start_date ?? ""} />
+            <Field label="Tanggal Selesai" name="end_date" type="date" defaultValue={initial.end_date ?? ""} />
+          </div>
+          <CheckboxField label="Butuh persetujuan" description="Peserta harus mengajukan permintaan sebelum bisa mengikuti course." name="requires_approval" defaultChecked={initial.requires_approval} />
           <TextareaField label="Deskripsi" name="description" rows={3} defaultValue={initial.description ?? ""} />
           <UploadField
             label="Thumbnail"

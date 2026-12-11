@@ -11,6 +11,7 @@ import { Table, Td, Th } from "@/components/ui/Table";
 import { requireRole } from "@/lib/auth";
 import { getAdminCourse } from "@/lib/data/admin";
 import { createClient } from "@/lib/supabase/server";
+import { QUIZ_KIND_LABEL, type QuizKind } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { saveQuiz } from "../../actions";
 
@@ -23,12 +24,13 @@ export default async function CourseQuizzes({ params }: { params: Promise<{ id: 
   const supabase = await createClient();
   const { data } = await supabase
     .from("quizzes")
-    .select("id, title, time_limit_minutes, passing_score, due_at, is_published, questions:quiz_questions(count), attempts:quiz_attempts(score, submitted_at)")
+    .select("id, title, kind, time_limit_minutes, passing_score, due_at, is_published, questions:quiz_questions(count), attempts:quiz_attempts(score, submitted_at)")
     .eq("course_id", id)
     .order("created_at");
   const rows = (data ?? []) as unknown as {
     id: string;
     title: string;
+    kind: QuizKind;
     time_limit_minutes: number;
     passing_score: number;
     due_at: string | null;
@@ -69,6 +71,11 @@ export default async function CourseQuizzes({ params }: { params: Promise<{ id: 
                       <Link href={`/admin/courses/${id}/quizzes/${q.id}`} className="font-semibold text-primary hover:underline">
                         {q.title}
                       </Link>
+                      {q.kind !== "quiz" && (
+                        <Badge variant="blue" className="ml-2">
+                          {QUIZ_KIND_LABEL[q.kind]}
+                        </Badge>
+                      )}
                     </Td>
                     <Td>{q.questions[0]?.count ?? 0}</Td>
                     <Td>{q.time_limit_minutes} min</Td>

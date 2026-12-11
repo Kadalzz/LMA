@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function getAttemptReview(quizId: string, attemptId: string, userId: string) {
   const supabase = await createClient();
   const [{ data: quiz }, { data: attempt }, { data: questions }, { data: keys }, { data: attempts }] = await Promise.all([
-    supabase.from("quizzes").select("id, title, passing_score").eq("id", quizId).maybeSingle(),
+    supabase.from("quizzes").select("id, title, kind, passing_score, course:courses(slug)").eq("id", quizId).maybeSingle(),
     supabase.from("quiz_attempts").select("id, answers, score, passed, started_at, submitted_at").eq("id", attemptId).maybeSingle(),
     supabase.from("quiz_questions").select("id, question, options, position").eq("quiz_id", quizId).order("position"),
     supabase.rpc("get_quiz_review", { p_attempt: attemptId }),
@@ -23,10 +23,13 @@ export async function getAttemptReview(quizId: string, attemptId: string, userId
     ok: answers[q.id] !== undefined && answers[q.id] === correct.get(q.id),
   }));
   const history = attempts ?? [];
+  const reviewable = quiz.kind === "quiz" || (quiz.kind === "post_test" && Boolean(attempt.passed));
   return {
     quiz,
     attempt,
     items,
+    reviewable,
+    courseSlug: (quiz.course as unknown as { slug: string } | null)?.slug,
     right: items.filter((x) => x.ok).length,
     score: Math.round(Number(attempt.score)),
     history,

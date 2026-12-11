@@ -20,6 +20,7 @@ export async function startQuiz(formData: FormData) {
   let attemptId = open?.id as string | undefined;
   if (!attemptId) {
     const { data, error } = await supabase.from("quiz_attempts").insert({ quiz_id: quizId, user_id: user.id }).select("id").single();
+    if (error?.code === "42501") flash(`/quizzes/${quizId}`, "error", "Quiz belum terbuka", "Syarat untuk mengerjakan quiz ini belum terpenuhi.");
     if (error || !data) flash(`/quizzes/${quizId}`, "error", "Gagal memulai quiz", "Coba lagi beberapa saat lagi.");
     attemptId = data.id;
   }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { LibIcon } from "@/components/ui/Icon";
@@ -28,6 +28,7 @@ export default async function QuizReview({
   if (!data) notFound();
   const { quiz, items, right, score } = data;
   const base = `/quizzes/${id}/result/${attemptId}`;
+  if (!data.reviewable) redirect(base);
   const list = items.filter((x) => show === "all" || (show === "right" ? x.ok : !x.ok));
 
   return (

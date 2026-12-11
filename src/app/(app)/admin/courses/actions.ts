@@ -18,6 +18,8 @@ const num = (fd: FormData, k: string, d = 0) => {
 };
 const go = (path: string, kind: "ok" | "error", msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
 
+const endsBeforeStart = (fd: FormData) => Boolean(str(fd, "start_date") && str(fd, "end_date") && str(fd, "end_date") < str(fd, "start_date"));
+
 export async function saveCourse(fd: FormData) {
   await requireRole([...STAFF]);
   const id = str(fd, "id");
@@ -35,7 +37,11 @@ export async function saveCourse(fd: FormData) {
     status: str(fd, "status") || "draft",
     language: str(fd, "language") || "id",
     is_featured: fd.get("is_featured") === "on",
+    start_date: opt(fd, "start_date"),
+    end_date: opt(fd, "end_date"),
+    requires_approval: fd.get("requires_approval") === "on",
   };
+  if (endsBeforeStart(fd)) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", "Tanggal selesai tidak boleh sebelum tanggal mulai.");
   const thumb = fd.get("thumbnail");
   if (hasFile(thumb)) {
     const path = await uploadFile("thumbnails", "courses", thumb);
@@ -57,6 +63,7 @@ export async function saveCourseForm(_prev: FormState, fd: FormData): Promise<Fo
   if (title.length < 3) fields.title = "Judul course wajib diisi.";
   if (!str(fd, "category_id")) fields.category_id = "Pilih kategori course.";
   if (!str(fd, "instructor_id")) fields.instructor_id = "Pilih instructor.";
+  if (endsBeforeStart(fd)) fields.end_date = "Tanggal selesai tidak boleh sebelum tanggal mulai.";
   if (Object.keys(fields).length) return { fields, nonce: Date.now() };
 
   const row: Record<string, unknown> = {
@@ -66,6 +73,9 @@ export async function saveCourseForm(_prev: FormState, fd: FormData): Promise<Fo
     instructor_id: str(fd, "instructor_id") || user.id,
     level: str(fd, "level") || "beginner",
     type: str(fd, "type") || "self_paced",
+    start_date: opt(fd, "start_date"),
+    end_date: opt(fd, "end_date"),
+    requires_approval: fd.get("requires_approval") === "on",
   };
   if (!id) Object.assign(row, { slug: `${slugify(title)}-${Date.now().toString(36)}`, status: "draft" });
   const failed: FormState = {
@@ -269,6 +279,7 @@ export async function saveQuiz(fd: FormData) {
   const row = {
     course_id: courseId,
     title,
+    kind: str(fd, "kind") || "quiz",
     description: opt(fd, "description"),
     time_limit_minutes: Math.max(1, Math.round(num(fd, "time_limit_minutes", 30))),
     passing_score: Math.min(100, Math.max(0, Math.round(num(fd, "passing_score", 70)))),
@@ -279,7 +290,7 @@ export async function saveQuiz(fd: FormData) {
     ? await supabase.from("quizzes").update(row).eq("id", id).select("id").single()
     : await supabase.from("quizzes").insert(row).select("id").single();
   revalidatePath("/", "layout");
-  if (error || !data) go(listPath, "error", error?.message ?? "Gagal menyimpan.");
+  if (error || !data) go(id ? `${listPath}/${id}` : listPath, "error", error?.code === "23505" ? "Course ini sudah punya Pre-test atau Post-test dengan jenis tersebut." : (error?.message ?? "Gagal menyimpan."));
   go(`${listPath}/${data!.id}`, "ok", id ? "Quiz berhasil diperbarui" : "Quiz berhasil ditambahkan");
 }
 
@@ -344,4 +355,29 @@ export async function removeEnrollment(fd: FormData) {
   const supabase = await createClient();
   await supabase.from("enrollments").delete().eq("id", str(fd, "id"));
   revalidatePath("/", "layout");
+}
+
+export async function decideRequest(fd: FormData) {
+  const { user } = await requireRole([...STAFF]);
+  const back = `/admin/courses/${str(fd, "course_id")}/requests`;
+  const status = str(fd, "decision") === "approved" ? "approved" : "rejected";
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("enrollment_requests")
+    .update({ status, decided_at: new Date().toISOString(), decided_by: user.id })
+    .eq("id", str(fd, "id"))
+    .eq("status", "pending");
+  revalidatePath("/", "layout");
+  if (error) flash(back, "error", "Gagal memproses permintaan", "Coba lagi beberapa saat lagi.");
+  flash(back, "ok", status === "approved" ? "Permintaan disetujui" : "Permintaan ditolak", "Peserta sudah diberi notifikasi.");
+}
+
+export async function deleteReview(fd: FormData) {
+  await requireRole([...STAFF]);
+  const back = `/admin/courses/${str(fd, "course_id")}/feedback`;
+  const supabase = await createClient();
+  const { error } = await supabase.from("course_reviews").delete().eq("id", str(fd, "id"));
+  revalidatePath("/", "layout");
+  if (error) flash(back, "error", "Gagal menghapus ulasan", "Coba lagi beberapa saat lagi.");
+  flash(back, "ok", "Ulasan dihapus");
 }

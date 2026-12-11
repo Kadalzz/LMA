@@ -6,6 +6,7 @@ export type CourseStatus = "draft" | "published" | "archived";
 export type EnrollmentStatus = "not_started" | "in_progress" | "completed";
 export type LessonType = "video" | "pdf" | "text" | "file";
 export type PathLevel = "basic" | "intermediate" | "advanced";
+export type QuizKind = "quiz" | "pre_test" | "post_test";
 
 export interface Profile {
   id: string;
@@ -39,6 +40,9 @@ export interface CatalogCourse extends Course {
   type: CourseType;
   status: CourseStatus;
   is_featured: boolean;
+  start_date: string | null;
+  end_date: string | null;
+  requires_approval: boolean;
   created_at: string;
   updated_at: string;
   category: Pick<Category, "id" | "name" | "slug"> | null;
@@ -96,6 +100,12 @@ export const STATUS_LABEL: Record<CourseStatus, string> = {
   draft: "Draft",
   published: "Published",
   archived: "Archived",
+};
+
+export const QUIZ_KIND_LABEL: Record<QuizKind, string> = {
+  quiz: "Quiz",
+  pre_test: "Pre-test",
+  post_test: "Post-test",
 };
 
 export const PATH_LEVEL_LABEL: Record<PathLevel, string> = {

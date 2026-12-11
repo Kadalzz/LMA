@@ -88,6 +88,9 @@ export default async function AdminCoursesPage({
                 level: editing.level,
                 type: editing.type,
                 thumbnail_name: editing.thumbnail_url?.split("/").pop() ?? null,
+                start_date: editing.start_date,
+                end_date: editing.end_date,
+                requires_approval: editing.requires_approval,
               }
             : { category_id: defaultCategory, instructor_id: user.id }
         }

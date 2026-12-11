@@ -8,7 +8,9 @@ import { SubmitButton } from "@/components/ui/Form";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { requireUser } from "@/lib/auth";
+import { getCourseTests } from "@/lib/data/course-flow";
 import { flattenLessons, getCourseBySlug } from "@/lib/data/courses";
+import { flash } from "@/lib/flash";
 import { signedUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatDuration, youtubeEmbed } from "@/lib/utils";
@@ -44,6 +46,10 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
     supabase.from("enrollments").update({ last_accessed_at: new Date().toISOString() }).eq("id", enrollment.id),
   ]);
   const done = new Set((progress ?? []).map((p) => p.lesson_id));
+  if (!done.size) {
+    const { pre } = await getCourseTests(course.id, user.id);
+    if (pre && !pre.submitted) flash(`/quizzes/${pre.id}`, "error", "Kerjakan pre-test dulu", "Materi terbuka setelah pre-test dikumpulkan.");
+  }
   const isDone = done.has(lesson.id);
   const embed = url ? youtubeEmbed(url) : null;
   const base = `/courses/${slug}/lessons`;
