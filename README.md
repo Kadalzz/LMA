@@ -52,7 +52,8 @@ Status loading, error koneksi/server, dan halaman tidak ditemukan sudah tersedia
    1. `supabase/migrations/0001_initial_schema.sql`
    2. `supabase/migrations/0002_announcement_category.sql`
    3. `supabase/migrations/0003_learning_features.sql`
-   4. `supabase/seed.sql` (data contoh)
+   4. `supabase/migrations/0004_course_flow.sql`
+   5. `supabase/seed.sql` (data contoh)
 3. **Environment variable**: salin `.env.example` menjadi `.env.local`, isi dari *Project Settings → API*:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` — dibutuhkan untuk menambah, mengimpor, dan menghapus user. **Jangan pernah** dipakai di kode client atau di-commit.

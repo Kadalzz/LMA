@@ -23,7 +23,7 @@ export default async function QuizEditor({ params }: { params: Promise<{ id: str
   const course = await getAdminCourse(id);
   const supabase = await createClient();
   const [{ data: quiz }, { data: questions }, { data: keys }, { data: attempts }] = await Promise.all([
-    supabase.from("quizzes").select("id, title, description, time_limit_minutes, passing_score, due_at, is_published").eq("id", qid).maybeSingle(),
+    supabase.from("quizzes").select("id, title, kind, description, time_limit_minutes, passing_score, due_at, is_published").eq("id", qid).maybeSingle(),
     supabase.from("quiz_questions").select("id, question, options, points, position").eq("quiz_id", qid).order("position"),
     supabase.from("quiz_answer_keys").select("question_id, correct_option"),
     supabase

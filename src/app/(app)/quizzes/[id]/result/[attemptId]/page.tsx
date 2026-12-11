@@ -19,12 +19,13 @@ export default async function QuizResult({ params }: { params: Promise<{ id: str
   const { user } = await requireUser();
   const data = await getAttemptReview(id, attemptId, user.id);
   if (!data) notFound();
-  const { quiz, attempt, items, right, score, history, attemptNumber } = data;
+  const { quiz, attempt, items, right, score, history, attemptNumber, reviewable, courseSlug } = data;
   if (!attempt.submitted_at) redirect(`/quizzes/${id}/take/${attemptId}`);
 
   const seconds = Math.max(0, Math.round((new Date(attempt.submitted_at).getTime() - new Date(attempt.started_at).getTime()) / 1000));
   const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const passed = Boolean(attempt.passed);
+  const preTest = quiz.kind === "pre_test";
 
   return (
     <PageLayout
@@ -54,26 +55,34 @@ export default async function QuizResult({ params }: { params: Promise<{ id: str
     >
       <Card className="flex flex-col items-center gap-4 py-8 text-center">
         <Donut value={score} size={190} stroke={16} color={passed ? "var(--color-success)" : "var(--color-danger)"} label={<ScoreLabel score={score} />} />
-        <Badge variant={passed ? "green" : "red"} className="uppercase">
-          {passed ? "✓ Lulus" : "Belum Lulus"}
+        <Badge variant={preTest ? "blue" : passed ? "green" : "red"} className="uppercase">
+          {preTest ? "Pre-test selesai" : passed ? "✓ Lulus" : "Belum Lulus"}
         </Badge>
-        <h2 className="text-2xl font-bold text-navy-dark">{passed ? "Selamat, kamu lulus! 🎉" : "Belum lulus, tetap semangat!"}</h2>
+        <h2 className="text-2xl font-bold text-navy-dark">{preTest ? "Pre-test sudah dikumpulkan" : passed ? "Selamat, kamu lulus! 🎉" : "Belum lulus, tetap semangat!"}</h2>
         <p className="text-[13px] text-muted">
-          {passed
+          {preTest
+            ? "Nilai ini menggambarkan pemahaman awalmu. Lanjutkan ke materi course."
+            : passed
             ? `Kamu melampaui nilai minimum ${quiz.passing_score}. Nilai ini sudah tercatat di progres course.`
             : `Nilai minimum lulus adalah ${quiz.passing_score}. Pelajari lagi materinya lalu coba kembali.`}
         </p>
         <div className="grid w-full gap-3 sm:grid-cols-4">
-          <Tile value={right} label="Benar" tone="text-success" />
-          <Tile value={items.length - right} label="Salah" tone="text-danger" />
+          <Tile value={reviewable ? right : "-"} label="Benar" tone="text-success" />
+          <Tile value={reviewable ? items.length - right : "-"} label="Salah" tone="text-danger" />
           <Tile value={duration} label="Waktu" tone="text-primary" />
           <Tile value={`Ke-${attemptNumber}`} label="Percobaan" tone="text-purple" />
         </div>
         <div className="flex gap-2.5">
-          <LinkButton href={`/quizzes/${id}/result/${attemptId}/review`} variant="outline" className="h-10">
-            Review Jawaban
-          </LinkButton>
-          {passed ? (
+          {reviewable && (
+            <LinkButton href={`/quizzes/${id}/result/${attemptId}/review`} variant="outline" className="h-10">
+              Review Jawaban
+            </LinkButton>
+          )}
+          {quiz.kind !== "quiz" && courseSlug && (preTest || passed) ? (
+            <LinkButton href={passed && !preTest ? `/courses/${courseSlug}/selesai` : `/courses/${courseSlug}`} className="h-10">
+              {preTest ? "Mulai Belajar" : "Lanjut"}
+            </LinkButton>
+          ) : passed ? (
             <LinkButton href="/quizzes" className="h-10">
               Kembali ke Quizzes
             </LinkButton>

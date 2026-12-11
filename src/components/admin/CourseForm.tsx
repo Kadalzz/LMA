@@ -16,6 +16,9 @@ export interface CourseFormValues {
   status?: string;
   language?: string;
   is_featured?: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
+  requires_approval?: boolean;
 }
 
 export function CourseForm({
@@ -42,6 +45,8 @@ export function CourseForm({
         <SelectField label="Level" name="level" defaultValue={initial.level ?? "beginner"} options={(Object.keys(LEVEL_LABEL) as CourseLevel[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} />
         <SelectField label="Type" name="type" defaultValue={initial.type ?? "self_paced"} options={(Object.keys(TYPE_LABEL) as CourseType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }))} />
         <SelectField label="Status" name="status" defaultValue={initial.status ?? "draft"} options={(Object.keys(STATUS_LABEL) as CourseStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))} />
+        <Field label="Start date" name="start_date" type="date" defaultValue={initial.start_date ?? ""} />
+        <Field label="End date" name="end_date" type="date" defaultValue={initial.end_date ?? ""} />
         <label className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-ink">Thumbnail image</span>
           <input type="file" name="thumbnail" accept="image/*" className="h-10 rounded-lg border border-line px-2 py-1.5 text-[13px] file:mr-3 file:rounded file:border-0 file:bg-primary-light file:px-3 file:py-1 file:text-primary" />
@@ -49,6 +54,9 @@ export function CourseForm({
         </label>
         <div className="md:col-span-2">
           <CheckboxField label="Featured course" description="Highlighted in the course catalog." name="is_featured" defaultChecked={initial.is_featured} />
+        </div>
+        <div className="md:col-span-2">
+          <CheckboxField label="Butuh persetujuan" description="Peserta harus mengajukan permintaan sebelum bisa mengikuti course." name="requires_approval" defaultChecked={initial.requires_approval} />
         </div>
         <div className="flex justify-end gap-2 md:col-span-2">
           <LinkButton href="/admin/courses" variant="outline">

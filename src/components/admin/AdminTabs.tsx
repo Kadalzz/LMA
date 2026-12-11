@@ -17,6 +17,8 @@ const COURSE = [
   { key: "assignments", label: "Assignments", path: "/assignments" },
   { key: "quizzes", label: "Quizzes", path: "/quizzes" },
   { key: "learners", label: "Learners", path: "/learners" },
+  { key: "requests", label: "Permintaan", path: "/requests" },
+  { key: "feedback", label: "Ulasan & Feedback", path: "/feedback" },
 ] as const;
 
 export function CourseTabs({ id, active }: { id: string; active: (typeof COURSE)[number]["key"] }) {

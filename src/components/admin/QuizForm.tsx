@@ -1,4 +1,5 @@
-import { CheckboxField, Field, SubmitButton, TextareaField } from "@/components/ui/Form";
+import { CheckboxField, Field, SelectField, SubmitButton, TextareaField } from "@/components/ui/Form";
+import { QUIZ_KIND_LABEL, type QuizKind } from "@/lib/types";
 import { toLocalInput } from "@/lib/utils";
 
 export function QuizForm({
@@ -8,13 +9,21 @@ export function QuizForm({
 }: {
   action: (fd: FormData) => Promise<void>;
   courseId: string;
-  initial?: { id: string; title: string; description: string | null; time_limit_minutes: number; passing_score: number; due_at: string | null; is_published: boolean };
+  initial?: { id: string; title: string; kind: string; description: string | null; time_limit_minutes: number; passing_score: number; due_at: string | null; is_published: boolean };
 }) {
   return (
     <form action={action} className="grid gap-4 md:grid-cols-2">
       <input type="hidden" name="course_id" value={courseId} />
       {initial && <input type="hidden" name="id" value={initial.id} />}
       <Field label="Quiz title" name="title" required defaultValue={initial?.title} className="md:col-span-2" />
+      <SelectField
+        label="Jenis"
+        name="kind"
+        defaultValue={initial?.kind ?? "quiz"}
+        options={(Object.keys(QUIZ_KIND_LABEL) as QuizKind[]).map((k) => ({ value: k, label: QUIZ_KIND_LABEL[k] }))}
+        hint="Pre-test dikerjakan sebelum materi. Post-test wajib lulus untuk menyelesaikan course."
+        className="md:col-span-2"
+      />
       <TextareaField label="Description" name="description" rows={2} defaultValue={initial?.description ?? ""} className="md:col-span-2" />
       <div className="grid grid-cols-2 gap-3">
         <Field label="Time limit (min)" name="time_limit_minutes" type="number" min={1} defaultValue={initial?.time_limit_minutes ?? 30} />

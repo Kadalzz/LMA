@@ -9,6 +9,7 @@ import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { QUIZ_KIND_LABEL, type QuizKind } from "@/lib/types";
 import { cn, formatDate, formatTime } from "@/lib/utils";
 import { startQuiz } from "../actions";
 
@@ -28,7 +29,7 @@ export default async function QuizIntro({ params }: { params: Promise<{ id: stri
   const [{ data: quiz }, { data: attempts }] = await Promise.all([
     supabase
       .from("quizzes")
-      .select("id, title, description, time_limit_minutes, passing_score, due_at, course:courses(title, slug, category:categories(name)), questions:quiz_questions(count)")
+      .select("id, title, kind, description, time_limit_minutes, passing_score, due_at, course:courses(title, slug, category:categories(name)), questions:quiz_questions(count)")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -43,6 +44,14 @@ export default async function QuizIntro({ params }: { params: Promise<{ id: stri
   const total = (quiz.questions as unknown as { count: number }[])[0]?.count ?? 0;
   const list = attempts ?? [];
   const open = list.find((a) => !a.submitted_at);
+  const kind = quiz.kind as QuizKind;
+  const { data: available } = open || kind === "quiz" ? { data: true } : await supabase.rpc("quiz_is_open", { p_quiz: quiz.id });
+  const locked =
+    kind === "pre_test" && list.some((a) => a.submitted_at)
+      ? "Pre-test hanya bisa dikerjakan satu kali dan sudah kamu kumpulkan."
+      : kind === "post_test"
+        ? "Selesaikan semua materi course untuk membuka post-test."
+        : "Ikuti course ini untuk mengerjakan pre-test.";
 
   return (
     <PageLayout
@@ -91,6 +100,7 @@ export default async function QuizIntro({ params }: { params: Promise<{ id: stri
         <div className="flex flex-wrap gap-2">
           {course?.category && <Badge variant="blue">{course.category.name}</Badge>}
           {course && <Badge variant="gray">{course.title}</Badge>}
+          {kind !== "quiz" && <Badge variant="orange">{QUIZ_KIND_LABEL[kind]}</Badge>}
         </div>
         <h2 className="text-2xl font-bold text-navy-dark">{quiz.title}</h2>
         {quiz.description && <p className="text-[13px] text-muted">{quiz.description}</p>}
@@ -113,6 +123,15 @@ export default async function QuizIntro({ params }: { params: Promise<{ id: stri
         </div>
         {total === 0 ? (
           <p className="text-sm text-muted">Quiz ini belum memiliki soal.</p>
+        ) : !available ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted">{locked}</p>
+            {course && (
+              <LinkButton href={`/courses/${course.slug}`} variant="outline" className="h-10">
+                Ke Course
+              </LinkButton>
+            )}
+          </div>
         ) : (
           <form action={startQuiz} className="flex gap-2.5">
             <input type="hidden" name="quiz_id" value={quiz.id} />

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { CatalogCourse, Category, LessonType } from "@/lib/types";
 
 const CATALOG_SELECT =
-  "id, title, slug, description, thumbnail_url, level, type, status, duration_minutes, is_featured, created_at, updated_at, category:categories(id, name, slug), instructor:profiles!courses_instructor_id_fkey(id, full_name), modules(count)";
+  "id, title, slug, description, thumbnail_url, level, type, status, duration_minutes, is_featured, start_date, end_date, requires_approval, created_at, updated_at, category:categories(id, name, slug), instructor:profiles!courses_instructor_id_fkey(id, full_name), modules(count)";
 
 export const getCategories = cache(async () => {
   const supabase = await createClient();
