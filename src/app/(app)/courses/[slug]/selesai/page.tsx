@@ -19,9 +19,9 @@ export default async function CourseCompletedPage({ params }: { params: Promise<
   const course = await getCourseBySlug(slug);
   if (!course) notFound();
   const supabase = await createClient();
-  const [{ data: enrollment }, { data: certificate }, { data: enrolled }, { count: quizzes }, { count: assignments }, catalog] = await Promise.all([
+  const [{ data: enrollment }, { data: result }, { data: enrolled }, { count: quizzes }, { count: assignments }, catalog] = await Promise.all([
     supabase.from("enrollments").select("status, completed_at").eq("user_id", user.id).eq("course_id", course.id).maybeSingle(),
-    supabase.from("certificates").select("id, final_score").eq("user_id", user.id).eq("course_id", course.id).maybeSingle(),
+    supabase.from("certificates").select("final_score").eq("user_id", user.id).eq("course_id", course.id).maybeSingle(),
     supabase.from("enrollments").select("course_id").eq("user_id", user.id),
     supabase.from("quizzes").select("id", { count: "exact", head: true }).eq("course_id", course.id),
     supabase.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", course.id),
@@ -68,20 +68,17 @@ export default async function CourseCompletedPage({ params }: { params: Promise<
         <h2 className="text-[28px] font-bold text-navy-dark">Course selesai! 🎉</h2>
         <p className="max-w-[640px] text-[13px] text-muted">
           Kamu menyelesaikan {parts} di &ldquo;{course.title}&rdquo;.
-          {certificate ? " Sertifikatmu sudah diterbitkan otomatis." : ""}
         </p>
         <div className="grid w-full gap-3 sm:grid-cols-4">
-          <Tile value={certificate?.final_score != null ? `${Math.round(Number(certificate.final_score))} / 100` : "-"} label="Nilai Akhir" />
+          <Tile value={result?.final_score != null ? `${Math.round(Number(result.final_score))} / 100` : "-"} label="Nilai Akhir" />
           <Tile value={formatDuration(course.duration_minutes)} label="Durasi Belajar" />
           <Tile value={`${modules} / ${modules}`} label="Modul" />
           <Tile value={enrollment.completed_at ? formatDate(enrollment.completed_at) : "-"} label="Selesai" />
         </div>
         <div className="flex gap-2.5">
-          {certificate && (
-            <LinkButton href={`/certificates/${certificate.id}`} className="h-10">
-              Lihat Sertifikat
-            </LinkButton>
-          )}
+          <LinkButton href="/my-learning" className="h-10">
+            Ke My Learning
+          </LinkButton>
           <LinkButton href="/courses" variant="outline" className="h-10">
             Jelajahi Course Lain
           </LinkButton>

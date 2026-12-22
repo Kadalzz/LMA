@@ -100,7 +100,6 @@ export function LevelBullet({ state, index }: { state: "done" | "active" | "lock
 }
 
 const SCHEDULE = {
-  live: { prefix: "Live Session", icon: "schedule-live", box: "bg-primary", action: "Join", variant: "primary" },
   assignment: { prefix: "Assignment", icon: "schedule-assignment", box: "bg-success-light", action: "Open", variant: "soft" },
   quiz: { prefix: "Quiz", icon: "schedule-quiz", box: "bg-primary", action: "Open", variant: "soft" },
   event: { prefix: "Event", icon: "schedule-assignment", box: "bg-success-light", action: "View", variant: "soft" },

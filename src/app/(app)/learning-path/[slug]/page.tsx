@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, BarChart3, Clock, Download, Layers, Lock, PlayCircle } from "lucide-react";
+import { BarChart3, Clock, Download, Layers, Lock, PlayCircle } from "lucide-react";
 import { CategoryBadge } from "@/components/course/CatalogCard";
 import { LevelBullet } from "@/components/learner/widgets";
 import { Badge } from "@/components/ui/Badge";
@@ -17,7 +17,7 @@ import { getPath, pathProgress, type CourseState } from "@/lib/data/paths";
 import { formatBytes } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { PATH_LEVEL_LABEL } from "@/lib/types";
-import { cn, formatDate, formatDuration, formatTime, idsOrNone } from "@/lib/utils";
+import { cn, formatDate, formatDuration, idsOrNone } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Learning Path" };
 
@@ -36,16 +36,9 @@ export default async function LearningPathDetail({ params }: { params: Promise<{
 
   const supabase = await createClient();
   const courseIds = path.courses.map((c) => c.course.id);
-  const [enrollments, { data: resources }, { data: sessions }] = await Promise.all([
+  const [enrollments, { data: resources }] = await Promise.all([
     getEnrollments(user.id),
     supabase.from("resources").select("id, title, file_type, size_bytes").in("course_id", idsOrNone(courseIds)).limit(3),
-    supabase
-      .from("live_sessions")
-      .select("id, title, starts_at, ends_at")
-      .in("course_id", idsOrNone(courseIds))
-      .gte("starts_at", new Date().toISOString())
-      .order("starts_at")
-      .limit(1),
   ]);
 
   const status = new Map(enrollments.map((e) => [e.course!.id, { status: e.status, progress: Number(e.progress_percent) }]));
@@ -61,7 +54,7 @@ export default async function LearningPathDetail({ params }: { params: Promise<{
       done: l.done === l.total,
       note: `${l.done}/${l.total} courses`,
     })),
-    { label: "Get Certificate", done: prog.total > 0 && prog.completed === prog.total, note: undefined },
+    { label: "Finish Learning Path", done: prog.total > 0 && prog.completed === prog.total, note: undefined },
   ];
 
   return (
@@ -118,23 +111,6 @@ export default async function LearningPathDetail({ params }: { params: Promise<{
               </div>
             ))}
           </Card>
-          <Card className="flex flex-col gap-3">
-            <CardHeader title="Upcoming Live Session" href="/live-session" size="md" />
-            {(sessions ?? []).length === 0 && <p className="text-[13px] text-muted">No upcoming session.</p>}
-            {(sessions ?? []).map((s) => (
-              <div key={s.id} className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[13px] font-semibold text-ink">{s.title}</p>
-                  <p className="text-xs text-muted">
-                    {formatDate(s.starts_at)} · {formatTime(s.starts_at)} - {formatTime(s.ends_at)}
-                  </p>
-                </div>
-                <LinkButton href="/live-session" variant="soft" size="sm">
-                  Join
-                </LinkButton>
-              </div>
-            ))}
-          </Card>
         </>
       }
     >
@@ -153,9 +129,6 @@ export default async function LearningPathDetail({ params }: { params: Promise<{
             </span>
             <span className="flex items-center gap-1.5">
               <BarChart3 className="size-4 text-muted" /> {prog.levels.map((l) => PATH_LEVEL_LABEL[l.level].split(" ")[0]).join(" → ")}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Award className="size-4 text-muted" /> Certificate
             </span>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, FileText, LifeBuoy, MessagesSquare } from "lucide-react";
+import { BookOpen, FileText, LifeBuoy } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
@@ -16,26 +16,24 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const term = q.trim().replace(/[%,()]/g, " ");
   const supabase = await createClient();
   const like = `%${term}%`;
-  const [courses, resources, discussions, articles] = term
+  const [courses, resources, articles] = term
     ? await Promise.all([
         supabase.from("courses").select("title, slug, description").eq("status", "published").or(`title.ilike.${like},description.ilike.${like}`).limit(8),
         supabase.from("resources").select("id, title, description").or(`title.ilike.${like},description.ilike.${like}`).limit(8),
-        supabase.from("discussions").select("id, title, body").or(`title.ilike.${like},body.ilike.${like}`).limit(8),
         supabase.from("help_articles").select("slug, title, body").or(`title.ilike.${like},body.ilike.${like}`).limit(8),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
 
   const groups = [
     { title: "Courses", icon: BookOpen, items: (courses.data ?? []).map((c) => ({ href: `/courses/${c.slug}`, title: c.title, text: c.description })) },
     { title: "Resources", icon: FileText, items: (resources.data ?? []).map((r) => ({ href: `/resources/${r.id}/download`, title: r.title, text: r.description })) },
-    { title: "Discussions", icon: MessagesSquare, items: (discussions.data ?? []).map((d) => ({ href: `/discussion/${d.id}`, title: d.title, text: d.body })) },
     { title: "Help Articles", icon: LifeBuoy, items: (articles.data ?? []).map((a) => ({ href: `/help/articles/${a.slug}`, title: a.title, text: a.body })) },
   ];
   const total = groups.reduce((s, g) => s + g.items.length, 0);
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Search" description={term ? `${total} results for "${term}"` : "Search courses, resources, discussions and help articles."} />
+      <PageHeader title="Search" description={term ? `${total} results for "${term}"` : "Search courses, resources and help articles."} />
       <Card>
         <FilterBar placeholder="Search courses, materials, or anything..." />
       </Card>

@@ -4,7 +4,7 @@ import { Sk, SkCard, SkList } from "@/components/ui/Skeleton";
 export default function CalendarLoading() {
   return (
     <PageLayout
-      header={<PageHeader title="Calendar" description="View your learning schedule including live sessions, deadlines, and important events." />}
+      header={<PageHeader title="Calendar" description="View your learning schedule including deadlines and important events." />}
       aside={
         <>
           <SkCard>

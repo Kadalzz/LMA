@@ -21,7 +21,6 @@ export interface DashboardData {
   overall: number;
   totalMinutes: number;
   monthMinutes: number;
-  certificateCount: number;
   levels: PathLevelProgress[];
   schedule: ScheduleItem[];
   announcements: Announcement[];
@@ -34,7 +33,6 @@ export function DashboardView({
   overall,
   totalMinutes,
   monthMinutes,
-  certificateCount,
   levels,
   schedule,
   announcements,
@@ -74,7 +72,6 @@ export function DashboardView({
             caption={`This month: ${formatDuration(monthMinutes)}`}
             tone="accent"
           />
-          <StatCard icon={`${ICONS}/stat-certificates.svg`} value={certificateCount} label="Certificates Earned" caption="View your achievements" tone="purple" />
         </section>
 
         <div className="flex flex-col gap-4 lg:flex-row">

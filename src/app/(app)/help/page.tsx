@@ -78,7 +78,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
             <Badge variant="green" className="self-start">
               <CircleCheck className="mr-1 size-3.5" /> All Systems Operational
             </Badge>
-            {["LMS Platform", "Live Session Service", "Assessment System", "Certificate Generation"].map((s) => (
+            {["LMS Platform", "Assessment System"].map((s) => (
               <p key={s} className="flex items-center gap-2 text-[13px] text-ink">
                 <CircleCheck className="size-4 text-success" /> {s}
               </p>
@@ -101,7 +101,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <Action href="#faq" icon={<Lightbulb className="size-5" />} tone="bg-accent" title="FAQ" text="Quick answers to common questions" />
       </div>
       <Card className="flex flex-col gap-4">
-        <FilterBar placeholder='Search help articles, e.g. "how to join live session", "certificate", "login"...' />
+        <FilterBar placeholder='Search help articles, e.g. "enroll", "quiz", "login"...' />
         {results ? (
           results.length === 0 ? (
             sp.q ? (

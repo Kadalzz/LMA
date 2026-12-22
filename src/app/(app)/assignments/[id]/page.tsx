@@ -66,10 +66,7 @@ export default async function AssignmentDetail({ params }: { params: Promise<{ i
             </Card>
             <Card className="flex flex-col gap-3">
               <CardHeader title="Langkah Selanjutnya" size="md" />
-              <p className="text-xs text-ink">Nilai sudah masuk ke progres course. Kamu bisa bertanya ke instruktur jika ada yang kurang jelas.</p>
-              <LinkButton href="/discussion/new" variant="outline" className="h-10 w-full">
-                Tanya Instruktur
-              </LinkButton>
+              <p className="text-xs text-ink">Nilai sudah masuk ke progres course.</p>
               <LinkButton href="/assignments" className="h-10 w-full">
                 Kembali ke Assignments
               </LinkButton>
@@ -176,13 +173,6 @@ export default async function AssignmentDetail({ params }: { params: Promise<{ i
               </div>
             </div>
           )}
-          <Card className="flex flex-col gap-3">
-            <CardHeader title="Ada pertanyaan?" size="md" />
-            <p className="text-xs text-muted">Tanyakan hal yang belum jelas di forum diskusi.</p>
-            <LinkButton href="/discussion/new" variant="outline" className="h-10 w-full">
-              Tanya Instruktur
-            </LinkButton>
-          </Card>
         </>
       }
     >

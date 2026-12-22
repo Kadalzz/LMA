@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
+const REMOVED_PAGES = /^\/(certificates|discussion|live-session)(\/|$|\?)/;
+
 export async function markAllRead() {
   const { user } = await requireUser();
   const supabase = await createClient();
@@ -19,7 +21,7 @@ export async function openNotification(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("notifications").update({ is_read: true }).eq("id", id).eq("user_id", user.id);
   revalidatePath("/", "layout");
-  redirect(link.startsWith("/") ? link : "/notifications");
+  redirect(link.startsWith("/") && !REMOVED_PAGES.test(link) ? link : "/notifications");
 }
 
 export async function clearRead() {

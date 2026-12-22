@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, CheckCircle2, ChevronDown, Circle, Clock, FileText, Layers, PlayCircle, Users } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle, Clock, FileText, Layers, PlayCircle, Users } from "lucide-react";
 import { CategoryBadge, levelVariant } from "@/components/course/CatalogCard";
 import { FeedbackForm, ReviewForm } from "@/components/course/ReviewForms";
 import { Avatar } from "@/components/ui/Avatar";
@@ -36,13 +36,12 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
 
   const supabase = await createClient();
   const lessons = flattenLessons(course);
-  const [{ data: enrollment }, { data: progress }, { data: assignments }, { data: quizzes }, { data: certificate }, counts] =
+  const [{ data: enrollment }, { data: progress }, { data: assignments }, { data: quizzes }, counts] =
     await Promise.all([
       supabase.from("enrollments").select("id, status, progress_percent").eq("user_id", user.id).eq("course_id", course.id).maybeSingle(),
       supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).in("lesson_id", idsOrNone(lessons.map((l) => l.id))),
       supabase.from("assignments").select("id, title, due_at").eq("course_id", course.id).order("due_at"),
       supabase.from("quizzes").select("id, title, due_at, passing_score").eq("course_id", course.id).order("due_at"),
-      supabase.from("certificates").select("id").eq("user_id", user.id).eq("course_id", course.id).maybeSingle(),
       getEnrollmentCounts(),
     ]);
 
@@ -85,11 +84,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                     <p className="text-xs text-muted">{pct >= 100 ? "Course completed" : "Keep going!"}</p>
                   </div>
                 </div>
-                {certificate && (
-                  <LinkButton href={`/certificates/${certificate.id}`} variant="soft" className="w-full">
-                    <Award className="size-4" /> View Certificate
-                  </LinkButton>
-                )}
                 <form action={unenroll}>
                   <input type="hidden" name="course_id" value={course.id} />
                   <ConfirmSubmit variant="link" title="Keluar dari course ini?" message="Progres kamu tetap tersimpan sampai kamu mendaftar lagi." confirmLabel="Ya, Keluar">
@@ -104,8 +98,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                   { icon: "video" as const, text: `${lessons.filter((l) => l.type === "video").length} video pembelajaran` },
                   { icon: "download" as const, text: `${lessons.filter((l) => l.type !== "video").length} materi & file latihan` },
                   { icon: "check-square" as const, text: `${(quizzes ?? []).length} quiz & ${(assignments ?? []).length} tugas` },
-                  { icon: "message" as const, text: "Forum diskusi dengan instruktur" },
-                  { icon: "award" as const, text: "Sertifikat penyelesaian" },
                 ].map((f) => (
                   <div key={f.text} className="flex items-center gap-3 text-[13px] text-ink">
                     <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary-light text-primary">
@@ -122,17 +114,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               <CardHeader title="Feedback Course" size="md" />
               <p className="text-xs text-muted">Hanya dilihat oleh admin dan instruktur.</p>
               <FeedbackForm action={saveFeedback} courseId={course.id} slug={course.slug} initial={feedback} />
-            </Card>
-          )}
-          {!enrollment && (
-            <Card className="flex flex-col gap-2.5 border-accent-light bg-accent-light">
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-lg bg-accent text-white">
-                  <LibIcon name="award" size={16} />
-                </span>
-                <p className="text-[13.5px] font-bold text-navy-dark">Dapatkan sertifikat</p>
-              </div>
-              <p className="text-xs text-ink">Selesaikan semua modul, lulus quiz, dan kumpulkan tugas untuk mendapatkan sertifikat.</p>
             </Card>
           )}
           {enrollment && (
@@ -186,9 +167,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
             </span>
             <span className="flex items-center gap-1.5">
               <Users className="size-4 text-muted" /> {counts.get(course.id) ?? 0} enrolled
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Award className="size-4 text-muted" /> Certificate
             </span>
           </div>
           <div className="flex items-center gap-2.5">

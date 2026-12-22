@@ -120,7 +120,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <p className="text-2xl font-bold text-ink">{(roles ?? []).filter((x) => x.role === r).length}</p>
                 <p className="text-[13px] font-semibold text-ink">{ROLE_LABEL[r]}</p>
                 <p className="mt-1 text-xs text-muted">
-                  {r === "learner" && "Access all learner menus: courses, assignments, quizzes, certificates."}
+                  {r === "learner" && "Access all learner menus: courses, assignments, quizzes."}
                   {r === "instructor" && "Learner access + Course Management and Reports & Analytics."}
                   {r === "admin" && "Full access including User Management and Settings."}
                 </p>

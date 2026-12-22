@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from "./config";
 
 const AUTH_PAGES = ["/login", "/forgot-password"];
-const PUBLIC_PREFIXES = [...AUTH_PAGES, "/auth", "/verify"];
+const PUBLIC_PREFIXES = [...AUTH_PAGES, "/auth"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

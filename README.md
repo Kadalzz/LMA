@@ -8,7 +8,6 @@ Aplikasi LMS untuk PT. Lancarjaya Mandiri Abadi, dibangun dengan **Next.js 15 (A
 |---|---|
 | Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS v4, lucide-react |
 | Backend | Supabase (PostgreSQL, Auth, Storage, Row Level Security, database functions & triggers) |
-| PDF sertifikat | pdf-lib |
 | Deploy | Vercel (frontend) + Supabase Cloud |
 
 ## Fitur
@@ -18,14 +17,11 @@ Aplikasi LMS untuk PT. Lancarjaya Mandiri Abadi, dibangun dengan **Next.js 15 (A
 | Modul | Fitur |
 |---|---|
 | Dashboard | Ringkasan statistik, progress, learning path, jadwal, kalender mini, pengumuman |
-| My Learning | Tab status, favorit, pencarian & filter, aktivitas mendatang, rekomendasi course |
-| Courses | Katalog, filter kategori/level/instruktur, detail course, enroll, viewer lesson (video/YouTube, PDF, teks, file), tandai selesai |
+| My Learning | Rangkuman tugas, quiz, dan learning path (bisa diklik langsung ke yang mau dikerjakan), tab status, favorit, pencarian & filter, aktivitas mendatang, rekomendasi course |
+| Courses | Katalog, filter kategori/level/instruktur, detail course, enroll atau minta akses (jika perlu persetujuan), pre-test & post-test, ulasan & feedback, viewer lesson (video/YouTube, PDF, teks, file), tandai selesai |
 | Learning Path | Daftar path, level Basic → Intermediate → Advanced (level berikutnya terkunci sampai level sebelumnya selesai), milestone |
-| Live Session | Daftar sesi, register/batal, join (absensi otomatis), rekaman |
 | Assignments | Status To Do / In Progress / Submitted / Graded / Overdue, upload file, simpan draft, kirim, nilai & feedback |
 | Quizzes | Timer, autosave jawaban, submit otomatis saat waktu habis, penilaian di server, review jawaban, retake |
-| Certificates | Terbit otomatis saat course selesai, download PDF, halaman verifikasi publik `/verify/<nomor>` |
-| Discussion | Pertanyaan/diskusi/resource/feedback, balasan, tandai selesai, bookmark, tag & topik populer |
 | Calendar | Tampilan bulan & daftar, filter jenis event, event pribadi (tambah/ubah/hapus) |
 | Resources | Kategori, filter, download (jumlah download tercatat) |
 | Help & Support | Artikel bantuan, FAQ, kontak, tiket support |
@@ -36,8 +32,8 @@ Aplikasi LMS untuk PT. Lancarjaya Mandiri Abadi, dibangun dengan **Next.js 15 (A
 | Modul | Akses | Fitur |
 |---|---|---|
 | User Management | Admin | Tambah user (password atau undangan email), ubah role, aktif/nonaktif, reset password, hapus, import & export CSV |
-| Course Management | Admin, Instructor | CRUD course, modul & lesson (upload materi), assignment & penilaian, quiz & bank soal, enroll learner, kategori, learning path, live session & absensi, resources |
-| Reports & Analytics | Admin, Instructor | KPI, tren enrollment/penyelesaian, completion rate, per kategori & departemen, sertifikat, aktivitas 30 hari, export CSV |
+| Course Management | Admin, Instructor | CRUD course, modul & lesson (upload materi), assignment & penilaian, quiz, pre-test & post-test, bank soal, persetujuan permintaan masuk, ulasan & feedback peserta, enroll learner, kategori, learning path, live session & absensi, resources |
+| Reports & Analytics | Admin, Instructor | KPI, tren enrollment/penyelesaian, completion rate, per kategori & departemen, aktivitas 30 hari, export CSV |
 | Settings | Admin | Profil organisasi, preferensi, maintenance mode, default course/role, notifikasi email, pengumuman, warna brand, export & backup data |
 
 Status loading, error koneksi/server, dan halaman tidak ditemukan sudah tersedia di semua halaman.
@@ -92,13 +88,12 @@ src/
 ├── app/
 │   ├── (auth)/            login, lupa password, reset password
 │   ├── (app)/             semua halaman setelah login (sidebar + topbar)
-│   │   ├── dashboard/ my-learning/ courses/ learning-path/ live-session/
-│   │   ├── assignments/ quizzes/ certificates/ discussion/ calendar/
+│   │   ├── dashboard/ my-learning/ courses/ learning-path/
+│   │   ├── assignments/ quizzes/ calendar/
 │   │   ├── resources/ help/ profile/ notifications/ search/
 │   │   └── admin/         users, courses, learning-paths, live-sessions, resources, reports, settings
-│   ├── auth/              callback & signout
-│   └── verify/[no]/       verifikasi sertifikat publik
-├── components/            ui, layout, learner, course, discussion, admin, charts
+│   └── auth/              callback & signout
+├── components/            ui, layout, learner, course, admin, charts
 └── lib/
     ├── data/              query per modul
     ├── supabase/          client (browser), server, admin (service role), middleware
@@ -127,8 +122,9 @@ Aturan ini ditegakkan di dua tempat: di server (`requireRole`) **dan** di databa
 |---|---|
 | Lesson ditandai selesai / batal | Progress & status enrollment dihitung ulang |
 | Lesson ditambah/diubah/dihapus | Durasi course dihitung ulang |
-| Enrollment mencapai 100% | Sertifikat terbit (jika diaktifkan di Settings) dengan skor = rata-rata nilai quiz terbaik |
-| Assignment dinilai, sertifikat terbit, diskusi dibalas, pengumuman baru, status tiket berubah | Notifikasi ke user terkait |
+| Peserta minta akses ke course | Notifikasi ke admin dan instruktur; kalau diterima, peserta otomatis terdaftar |
+| Post-test lulus | Dihitung sebagai bagian progress course |
+| Assignment dinilai, pengumuman baru, status tiket berubah | Notifikasi ke user terkait |
 
 ## Git workflow
 
@@ -142,7 +138,11 @@ Aturan ini ditegakkan di dua tempat: di server (`requireRole`) **dan** di databa
 |---|---|---|
 | 1 | Setup, auth, layout, dashboard, ERD | Selesai |
 | 2 | My Learning, Courses, Learning Path, Course Detail | Selesai |
-| 3 | Live Session, Assignments, Quizzes, Certificates | Selesai |
-| 4 | Discussion, Calendar, Resources, Help & Support, Notifikasi | Selesai |
+| 3 | Assignments, Quizzes, Pre-test & Post-test | Selesai |
+| 4 | Calendar, Resources, Help & Support, Notifikasi | Selesai |
 | 5 | User/Course Management, Reports & Analytics, Settings | Selesai |
 | 6 | Integrasi, testing, optimasi, deployment, dokumentasi | Testing dengan Supabase asli & deploy |
+
+## Catatan
+
+Fitur Certificates, Live Session, dan Discussion untuk peserta sudah dihapus dari aplikasi. Tabel dan fungsi database-nya masih ada (lihat `docs/ERD.md`), jadi tidak ada data yang hilang.

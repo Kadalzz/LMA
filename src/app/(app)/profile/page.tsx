@@ -9,7 +9,6 @@ import { LibIcon, type LibIconName } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { requireUser } from "@/lib/auth";
-import { getMyCertificates } from "@/lib/data/certificates";
 import { getEnrollments, getLearningMinutes } from "@/lib/data/learner";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL } from "@/lib/types";
@@ -22,20 +21,18 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { edit } = await searchParams;
   const { user, profile } = await requireUser();
   const supabase = await createClient();
-  const [enrollments, minutes, certificates, { data: attempts }] = await Promise.all([
+  const [enrollments, minutes, { data: attempts }] = await Promise.all([
     getEnrollments(user.id),
     getLearningMinutes(user.id),
-    getMyCertificates(user.id),
     supabase.from("quiz_attempts").select("score").eq("user_id", user.id).not("submitted_at", "is", null),
   ]);
   const completed = enrollments.filter((e) => e.status === "completed");
   const scores = (attempts ?? []).map((a) => Number(a.score));
   const avg = scores.length ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length) : null;
   const inProgress = enrollments.filter((e) => e.status !== "completed").slice(0, 3);
-  const activity = [
-    ...certificates.map((c) => ({ key: `c-${c.id}`, icon: "award" as const, tone: "bg-purple-light text-purple", text: `Mendapat sertifikat ${c.course?.title ?? ""}`, at: c.issued_at })),
-    ...completed.filter((e) => e.completed_at).map((e) => ({ key: `e-${e.id}`, icon: "check" as const, tone: "bg-success-light text-success", text: `Menyelesaikan ${e.course!.title}`, at: e.completed_at! })),
-  ]
+  const activity = completed
+    .filter((e) => e.completed_at)
+    .map((e) => ({ key: e.id, text: `Menyelesaikan ${e.course!.title}`, at: e.completed_at! }))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 4);
 
@@ -62,8 +59,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             {activity.length === 0 && <p className="text-[13px] text-muted">Belum ada aktivitas.</p>}
             {activity.map((a) => (
               <div key={a.key} className="flex items-start gap-3">
-                <span className={cn("grid size-7 shrink-0 place-items-center rounded-md", a.tone)}>
-                  <LibIcon name={a.icon} size={14} />
+                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-success-light text-success">
+                  <LibIcon name="check" size={14} />
                 </span>
                 <div>
                   <p className="text-[13px] text-navy-dark">{a.text}</p>
@@ -102,16 +99,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </LinkButton>
         </div>
       </Card>
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
         <Stat icon="graduation" tone="bg-success" labelTone="text-success" value={completed.length} label="Course Selesai" caption={`Dari ${enrollments.length} course diikuti`} />
-        <Stat
-          icon="award"
-          tone="bg-purple"
-          labelTone="text-purple"
-          value={certificates.length}
-          label="Sertifikat"
-          caption={certificates[0] ? `Terakhir: ${formatDate(certificates[0].issued_at)}` : "Belum ada sertifikat"}
-        />
         <Stat icon="clock" tone="bg-accent" labelTone="text-accent" value={formatDuration(minutes.total)} label="Jam Belajar" caption={`Bulan ini: ${formatDuration(minutes.month)}`} />
         <Stat icon="star" tone="bg-primary" labelTone="text-primary" value={avg ?? "-"} label="Rata-rata Nilai" caption="Quiz" />
       </div>

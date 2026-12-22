@@ -17,7 +17,6 @@ import { cn, formatTime } from "@/lib/utils";
 export const metadata: Metadata = { title: "Calendar" };
 
 const KIND: Record<ScheduleKind, { label: string; chip: string; cell: string }> = {
-  live: { label: "Live Session", chip: "bg-primary-light text-primary", cell: "bg-primary-light text-primary" },
   assignment: { label: "Assignment Due", chip: "bg-accent-light text-[#c26a00]", cell: "bg-accent-light text-[#c26a00]" },
   quiz: { label: "Quiz", chip: "bg-purple-light text-purple", cell: "bg-purple-light text-purple" },
   event: { label: "Other Events", chip: "bg-success-light text-success", cell: "bg-success-light text-success" },
@@ -77,7 +76,7 @@ export default async function CalendarPage({
         closeHref={closeHref}
       />
     ) : null;
-  const header = <PageHeader title="Calendar" description="View your learning schedule including live sessions, deadlines, and important events." />;
+  const header = <PageHeader title="Calendar" description="View your learning schedule including deadlines and important events." />;
 
   if (items.length === 0 && !sp.type) {
     return (
@@ -86,7 +85,7 @@ export default async function CalendarPage({
         <EmptyPanel
           icon="calendar"
           title="Tidak ada jadwal bulan ini"
-          description="Sesi live, deadline tugas, dan quiz akan otomatis muncul di kalender."
+          description="Deadline tugas dan quiz akan otomatis muncul di kalender."
           action={
             <>
               <LinkButton href={href({ new: "1" })} variant="outline" scroll={false}>
@@ -225,7 +224,7 @@ export default async function CalendarPage({
                               href={e.kind === "event" ? href({ edit: e.id }) : e.href}
                               className={cn("rounded-md px-1.5 py-1 text-[11px] leading-tight", KIND[e.kind].cell)}
                             >
-                              <span className="font-semibold">{e.kind === "live" || e.kind === "event" ? `${formatTime(e.date)} ` : ""}</span>
+                              <span className="font-semibold">{e.kind === "event" ? `${formatTime(e.date)} ` : ""}</span>
                               {e.title}
                             </Link>
                           ))}

@@ -2,7 +2,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Enrollment, EnrollmentStatus, PathLevel } from "@/lib/types";
 
-export type ScheduleKind = "live" | "assignment" | "quiz" | "event";
+export type ScheduleKind = "assignment" | "quiz" | "event";
 
 export interface ScheduleItem {
   id: string;
@@ -60,15 +60,6 @@ export const getLearningMinutes = cache(async (userId: string) => {
   };
 });
 
-export const getCertificateCount = cache(async (userId: string) => {
-  const supabase = await createClient();
-  const { count } = await supabase
-    .from("certificates")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
-  return count ?? 0;
-});
-
 export async function getPathLevels(enrollments: Enrollment[]): Promise<PathLevelProgress[]> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -106,14 +97,7 @@ export async function getSchedule(
   const limit = opts.limit ?? 50;
 
   const empty = Promise.resolve({ data: [] as { id: string; title: string; due_at: string }[] });
-  const [sessions, assignments, quizzes, events] = await Promise.all([
-    supabase
-      .from("live_sessions")
-      .select("id, title, starts_at, ends_at")
-      .gte("starts_at", from)
-      .lte("starts_at", to)
-      .order("starts_at")
-      .limit(limit),
+  const [assignments, quizzes, events] = await Promise.all([
     courseIds.length
       ? supabase
           .from("assignments")
@@ -145,7 +129,6 @@ export async function getSchedule(
   ]);
 
   return [
-    ...(sessions.data ?? []).map((s) => ({ id: s.id, kind: "live" as const, title: s.title, date: s.starts_at, end: s.ends_at, href: "/live-session" })),
     ...(assignments.data ?? []).map((a) => ({ id: a.id, kind: "assignment" as const, title: a.title, date: a.due_at, href: `/assignments/${a.id}` })),
     ...(quizzes.data ?? []).map((q) => ({ id: q.id, kind: "quiz" as const, title: q.title, date: q.due_at, href: `/quizzes/${q.id}` })),
     ...(events.data ?? []).map((e) => ({ id: e.id, kind: "event" as const, title: e.title, date: e.starts_at, end: e.ends_at, href: "/calendar" })),

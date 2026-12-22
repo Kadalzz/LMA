@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bookmark } from "lucide-react";
+import { AssignmentSummary, QuizSummary } from "@/components/learner/LearningSummary";
 import { CourseProgressCard, PathLevels, ScheduleRow } from "@/components/learner/widgets";
 import { LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -12,17 +13,10 @@ import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Donut } from "@/components/ui/ProgressBar";
 import { Tabs } from "@/components/ui/Tabs";
 import { requireUser } from "@/lib/auth";
+import { getMyAssignments } from "@/lib/data/assignments";
 import { getCatalog, getCategories } from "@/lib/data/courses";
-import {
-  courseIdsOf,
-  enrollmentCounts,
-  getCertificateCount,
-  getEnrollments,
-  getLearningMinutes,
-  getPathLevels,
-  getSchedule,
-  overallProgress,
-} from "@/lib/data/learner";
+import { courseIdsOf, enrollmentCounts, getEnrollments, getLearningMinutes, getPathLevels, getSchedule, overallProgress } from "@/lib/data/learner";
+import { getMyQuizzes } from "@/lib/data/quizzes";
 import { LEVEL_LABEL, type Enrollment } from "@/lib/types";
 import { cn, formatDate, formatDuration } from "@/lib/utils";
 import { toggleFavorite } from "../courses/actions";
@@ -40,13 +34,15 @@ export default async function MyLearningPage({
   const tab: Tab = sp.tab ?? "all";
   const { user } = await requireUser();
   const all = await getEnrollments(user.id);
-  const [minutes, certificates, levels, schedule, categories, catalog] = await Promise.all([
+  const ids = courseIdsOf(all);
+  const [minutes, levels, schedule, categories, catalog, assignments, quizzes] = await Promise.all([
     getLearningMinutes(user.id),
-    getCertificateCount(user.id),
     getPathLevels(all),
-    getSchedule(user.id, courseIdsOf(all), { limit: 3 }),
+    getSchedule(user.id, ids, { limit: 3 }),
     getCategories(),
     getCatalog(),
+    getMyAssignments(user.id, ids),
+    getMyQuizzes(user.id, ids),
   ]);
 
   const counts = enrollmentCounts(all);
@@ -70,8 +66,7 @@ export default async function MyLearningPage({
     return s ? `/my-learning?${s}` : "/my-learning";
   };
 
-  const enrolledIds = new Set(courseIdsOf(all));
-  const recommended = catalog.filter((c) => !enrolledIds.has(c.id)).slice(0, 2);
+  const recommended = catalog.filter((c) => !ids.includes(c.id)).slice(0, 2);
 
   const sections: { key: Exclude<Tab, "all" | "favorites">; title: string }[] = [
     { key: "in_progress", title: "In Progress" },
@@ -136,15 +131,11 @@ export default async function MyLearningPage({
       aside={
         <>
           <Card className="flex flex-col gap-3.5">
-            <CardHeader title="Learning Path" href="/learning-path" size="md" />
-            <PathLevels levels={levels} />
-          </Card>
-          <Card className="flex flex-col gap-3.5">
-            <CardHeader title="My Achievements" href="/certificates" size="md" />
+            <CardHeader title="My Achievements" size="md" />
             <div className="grid grid-cols-2 gap-2.5">
               <Achievement icon="award" tone="text-warning" value={counts.completed} label="Courses Completed" />
               <Achievement icon="clock" tone="text-accent" value={formatDuration(minutes.total)} label="Learning Time" />
-              <Achievement icon="award" tone="text-purple" value={certificates} label="Certificates Earned" />
+              <Achievement icon="play" tone="text-purple" value={counts.in_progress} label="Courses In Progress" />
               <Achievement icon="book-open" tone="text-primary" value={all.length} label="Courses Enrolled" />
             </div>
           </Card>
@@ -177,6 +168,14 @@ export default async function MyLearningPage({
         </>
       }
     >
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <AssignmentSummary rows={assignments} />
+        <QuizSummary rows={quizzes} />
+        <Card className="flex flex-col gap-3.5">
+          <CardHeader title="Learning Path" href="/learning-path" size="md" />
+          <PathLevels levels={levels} />
+        </Card>
+      </div>
       <Card className="flex flex-col gap-5">
         <Tabs
           items={[
