@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { ContentTabs } from "@/components/admin/AdminTabs";
 import { CourseModal } from "@/components/admin/CourseModal";
+import { StatTile } from "@/components/admin/StatTile";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, categoryVariant, type BadgeVariant } from "@/components/ui/Badge";
 import { LinkButton, buttonClass } from "@/components/ui/Button";
@@ -201,11 +202,11 @@ export default async function AdminCoursesPage({
     >
       <ContentTabs active="courses" />
       <div className="grid gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-        <Stat icon="book-open" tone="bg-primary" value={courses.length} label="Total Courses" />
-        <Stat icon="check" tone="bg-success" value={courses.filter((c) => c.status === "published").length} label="Published" />
-        <Stat icon="clock" tone="bg-accent" value={courses.filter((c) => c.status === "draft").length} label="Draft" />
-        <Stat icon="x" tone="bg-danger" value={courses.filter((c) => c.status === "archived").length} label="Archived" />
-        <Stat icon="users" tone="bg-purple" value={instructors.length} label="Instructors" />
+        <StatTile icon="book-open" tone="bg-primary" value={courses.length} label="Total Courses" />
+        <StatTile icon="check" tone="bg-success" value={courses.filter((c) => c.status === "published").length} label="Published" />
+        <StatTile icon="clock" tone="bg-accent" value={courses.filter((c) => c.status === "draft").length} label="Draft" />
+        <StatTile icon="x" tone="bg-danger" value={courses.filter((c) => c.status === "archived").length} label="Archived" />
+        <StatTile icon="users" tone="bg-purple" value={instructors.length} label="Instructors" />
         {createButton}
       </div>
       <Card className="flex flex-col gap-4">
@@ -346,19 +347,5 @@ export default async function AdminCoursesPage({
       </Card>
       {modal}
     </PageLayout>
-  );
-}
-
-function Stat({ icon, tone, value, label }: { icon: LibIconName; tone: string; value: number; label: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5">
-      <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg text-white", tone)}>
-        <LibIcon name={icon} size={20} />
-      </span>
-      <div>
-        <p className="text-xl font-bold text-ink">{value}</p>
-        <p className="text-xs text-muted">{label}</p>
-      </div>
-    </div>
   );
 }

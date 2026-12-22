@@ -141,7 +141,6 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       {!results && (
         <Card className="flex flex-col gap-3">
           <CardHeader title="Popular Articles" href="/help/articles" linkLabel="View All Articles" />
-          {articles.length === 0 && <p className="text-[13px] text-muted">No articles yet.</p>}
           {articles.slice(0, 5).map((a, i) => (
             <ArticleRow key={a.id} index={i + 1} a={a} />
           ))}

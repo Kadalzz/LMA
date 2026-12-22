@@ -13,11 +13,7 @@ export function WelcomeBanner() {
   return (
     <section className="relative min-h-[268px] overflow-hidden rounded-[14px] bg-linear-to-r from-navy-dark via-[#1552b8] via-55% to-[#2f6fd6] text-white">
       {stripes.map((s) => (
-        <span
-          key={s.left}
-          className={cn("absolute h-2 w-[700px] rounded bg-white/12", s.rotate)}
-          style={{ left: s.left, top: s.top }}
-        />
+        <span key={s.left} className={cn("absolute h-2 w-[700px] rounded bg-white/12", s.rotate)} style={{ left: s.left, top: s.top }} />
       ))}
       <div className="relative flex flex-col items-start gap-2.5 px-[34px] py-[26px]">
         <p className="text-sm font-semibold tracking-[1.68px]">WELCOME TO</p>
@@ -32,7 +28,7 @@ export function WelcomeBanner() {
           className="flex h-11 items-center gap-2.5 rounded-[10px] bg-accent px-6 text-base font-semibold hover:bg-[#ec7f00]"
         >
           Start Learning
-          <Icon src={"/figma/icons/arrow-right-white.svg"} size={18} />
+          <Icon src="/figma/icons/arrow-right-white.svg" size={18} />
         </Link>
       </div>
       <div className="absolute right-14 top-4 hidden md:block">

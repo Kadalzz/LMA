@@ -54,10 +54,8 @@ export const getLearningMinutes = cache(async (userId: string) => {
     .select("completed_at, lesson:lessons(duration_minutes)")
     .eq("user_id", userId);
   const rows = (data ?? []) as unknown as { completed_at: string; lesson: { duration_minutes: number } | null }[];
-  return {
-    total: rows.reduce((s, r) => s + (r.lesson?.duration_minutes ?? 0), 0),
-    month: rows.filter((r) => r.completed_at >= monthStart).reduce((s, r) => s + (r.lesson?.duration_minutes ?? 0), 0),
-  };
+  const minutes = (list: typeof rows) => list.reduce((s, r) => s + (r.lesson?.duration_minutes ?? 0), 0);
+  return { total: minutes(rows), month: minutes(rows.filter((r) => r.completed_at >= monthStart)) };
 });
 
 export async function getPathLevels(enrollments: Enrollment[]): Promise<PathLevelProgress[]> {
@@ -97,27 +95,13 @@ export async function getSchedule(
   const limit = opts.limit ?? 50;
 
   const empty = Promise.resolve({ data: [] as { id: string; title: string; due_at: string }[] });
+  const dueIn = (table: "assignments" | "quizzes") =>
+    courseIds.length
+      ? supabase.from(table).select("id, title, due_at").in("course_id", courseIds).gte("due_at", from).lte("due_at", to).order("due_at").limit(limit)
+      : empty;
   const [assignments, quizzes, events] = await Promise.all([
-    courseIds.length
-      ? supabase
-          .from("assignments")
-          .select("id, title, due_at")
-          .in("course_id", courseIds)
-          .gte("due_at", from)
-          .lte("due_at", to)
-          .order("due_at")
-          .limit(limit)
-      : empty,
-    courseIds.length
-      ? supabase
-          .from("quizzes")
-          .select("id, title, due_at")
-          .in("course_id", courseIds)
-          .gte("due_at", from)
-          .lte("due_at", to)
-          .order("due_at")
-          .limit(limit)
-      : empty,
+    dueIn("assignments"),
+    dueIn("quizzes"),
     supabase
       .from("calendar_events")
       .select("id, title, starts_at, ends_at")

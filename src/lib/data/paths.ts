@@ -2,7 +2,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { EnrollmentStatus, PathLevel } from "@/lib/types";
 
-export interface PathCourse {
+interface PathCourse {
   level: PathLevel;
   position: number;
   course: {

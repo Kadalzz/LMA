@@ -38,14 +38,10 @@ export function initials(name: string) {
     .join("");
 }
 
-export const NO_ID = "00000000-0000-0000-0000-000000000000";
+const NO_ID = "00000000-0000-0000-0000-000000000000";
 
 export function idsOrNone(ids: string[]) {
   return ids.length ? ids : [NO_ID];
-}
-
-export function initialsOf(name: string) {
-  return initials(name);
 }
 
 export function relativeTime(value: string | Date) {

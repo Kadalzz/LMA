@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type Bucket = "avatars" | "course-content" | "resources" | "submissions" | "thumbnails";
 
-export function isExternal(path: string | null | undefined) {
+function isExternal(path: string | null | undefined) {
   return Boolean(path && /^https?:\/\//.test(path));
 }
 

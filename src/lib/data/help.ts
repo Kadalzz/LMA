@@ -1,4 +1,4 @@
-import { BookOpen, CircleHelp, ClipboardList, Lightbulb, MonitorPlay, Settings2, UserRound } from "lucide-react";
+import { BookOpen, ClipboardList, Lightbulb, MonitorPlay, Settings2, UserRound } from "lucide-react";
 
 export const HELP_TOPICS = [
   { key: "Getting Started", text: "Learn the basics and set up your account", icon: MonitorPlay, tone: "bg-primary text-white" },
@@ -22,5 +22,3 @@ export const FAQ = [
   { q: "Can I retake a quiz?", a: "Yes. You can retake quizzes and your best score is used." },
   { q: "I forgot my password.", a: "Click 'Lupa password?' on the login page and follow the instructions sent to your email." },
 ];
-
-export const HELP_ICON = CircleHelp;

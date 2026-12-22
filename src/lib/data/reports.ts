@@ -7,7 +7,7 @@ export interface ReportFilters {
   department?: string;
 }
 
-export interface EnrollmentFact {
+interface EnrollmentFact {
   id: string;
   status: "not_started" | "in_progress" | "completed";
   progress_percent: number;

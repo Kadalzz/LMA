@@ -10,7 +10,7 @@ import { cn, formatDate, formatDuration, formatTime } from "@/lib/utils";
 
 const ICONS = "/figma/icons";
 
-export const ENROLLMENT_STATUS: Record<
+const ENROLLMENT_STATUS: Record<
   EnrollmentStatus,
   { label: string; badge: string; action: string; variant: "primary" | "outline" }
 > = {
@@ -80,21 +80,10 @@ export function PathLevels({ levels }: { levels: PathLevelProgress[] }) {
 }
 
 export function LevelBullet({ state, index }: { state: "done" | "active" | "locked"; index: number }) {
-  if (state === "done")
-    return (
-      <span className="grid size-[26px] shrink-0 place-items-center rounded-full bg-success">
-        <Icon src={`${ICONS}/path-check.svg`} size={13} />
-      </span>
-    );
-  if (state === "active")
-    return (
-      <span className="grid size-[26px] shrink-0 place-items-center rounded-full bg-primary text-[13px] font-bold text-white">
-        {index}
-      </span>
-    );
+  const tone = { done: "bg-success", active: "bg-primary text-[13px] font-bold text-white", locked: "bg-canvas" }[state];
   return (
-    <span className="grid size-[26px] shrink-0 place-items-center rounded-full bg-canvas">
-      <Icon src={`${ICONS}/path-lock.svg`} size={13} />
+    <span className={cn("grid size-[26px] shrink-0 place-items-center rounded-full", tone)}>
+      {state === "active" ? index : <Icon src={`${ICONS}/path-${state === "done" ? "check" : "lock"}.svg`} size={13} />}
     </span>
   );
 }

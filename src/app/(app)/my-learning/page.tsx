@@ -190,14 +190,7 @@ export default async function MyLearningPage({
           placeholder="Search my courses..."
           selects={[
             { name: "category", label: "All Categories", options: categories.map((c) => ({ value: c.slug, label: c.name })) },
-            {
-              name: "sort",
-              label: "Recent Activity",
-              options: [
-                { value: "title", label: "Title (A–Z)" },
-                { value: "progress", label: "Progress" },
-              ],
-            },
+            { name: "sort", label: "Recent Activity", options: [{ value: "title", label: "Title (A–Z)" }, { value: "progress", label: "Progress" }] },
           ]}
         />
 

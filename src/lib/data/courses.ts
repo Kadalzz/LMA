@@ -27,7 +27,7 @@ export const getEnrollmentCounts = cache(async () => {
   return map;
 });
 
-export interface LessonRow {
+interface LessonRow {
   id: string;
   title: string;
   type: LessonType;
@@ -37,7 +37,7 @@ export interface LessonRow {
   position: number;
 }
 
-export interface ModuleRow {
+interface ModuleRow {
   id: string;
   title: string;
   description: string | null;

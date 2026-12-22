@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { daysLeft } from "@/lib/data/assignments";
 import { courseIdsOf, getEnrollments } from "@/lib/data/learner";
 import { getMyQuizzes, type QuizState } from "@/lib/data/quizzes";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Quizzes" };
 
@@ -189,43 +189,28 @@ export default async function QuizzesPage({
   );
 }
 
+const STATE_LINE = {
+  completed: { Icon: CheckCircle2, tone: "text-success", label: "Completed" },
+  in_progress: { Icon: CircleDashed, tone: "text-primary", label: "In Progress" },
+  overdue: { Icon: AlarmClock, tone: "text-danger", label: "Overdue" },
+} as const;
+
 function StateLine({ state, score, answered, total, due }: { state: QuizState; score?: number | null; answered: number; total: number; due: string | null }) {
-  if (state === "completed")
+  if (state === "not_started")
     return (
-      <span className="flex items-center gap-1.5 text-xs">
-        <CheckCircle2 className="size-4 text-success" />
-        <span>
-          <b className="text-success">Completed</b>
-          <br />
-          Score: {Math.round(Number(score))} / 100
-        </span>
+      <span className="flex items-center gap-1.5 text-xs text-muted">
+        <Circle className="size-4" /> Not Started
       </span>
     );
-  if (state === "in_progress")
-    return (
-      <span className="flex items-center gap-1.5 text-xs">
-        <CircleDashed className="size-4 text-primary" />
-        <span>
-          <b className="text-primary">In Progress</b>
-          <br />
-          {answered} / {total} answered
-        </span>
-      </span>
-    );
-  if (state === "overdue")
-    return (
-      <span className="flex items-center gap-1.5 text-xs">
-        <AlarmClock className="size-4 text-danger" />
-        <span>
-          <b className="text-danger">Overdue</b>
-          <br />
-          {due && formatDate(due)}
-        </span>
-      </span>
-    );
+  const { Icon, tone, label } = STATE_LINE[state];
   return (
-    <span className="flex items-center gap-1.5 text-xs text-muted">
-      <Circle className="size-4" /> Not Started
+    <span className="flex items-center gap-1.5 text-xs">
+      <Icon className={cn("size-4", tone)} />
+      <span>
+        <b className={tone}>{label}</b>
+        <br />
+        {state === "completed" ? `Score: ${Math.round(Number(score))} / 100` : state === "in_progress" ? `${answered} / ${total} answered` : due && formatDate(due)}
+      </span>
     </span>
   );
 }

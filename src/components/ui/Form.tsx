@@ -29,49 +29,40 @@ function Help({ hint, error }: { hint?: string; error?: string }) {
   return null;
 }
 
-export function FormAlert({ children, className }: { children?: React.ReactNode; className?: string }) {
-  if (!children) return null;
+type FieldProps = { label: string; hint?: string; error?: string };
+
+function FieldShell({
+  label,
+  required,
+  hint,
+  error,
+  className,
+  children,
+}: FieldProps & { required?: boolean; className?: string; children: React.ReactNode }) {
   return (
-    <div role="alert" className={cn("flex items-center gap-2 rounded-lg border border-danger/40 bg-danger-light px-3 py-2.5 text-[12.5px] font-medium text-danger", className)}>
-      <LibIcon name="help" size={14} className="shrink-0" />
+    <label className={cn("flex flex-col gap-1.5", className)}>
+      <Label label={label} required={required} />
       {children}
-    </div>
+      <Help hint={hint} error={error} />
+    </label>
   );
 }
 
-export function Field({
-  label,
-  required,
-  hint,
-  error,
-  className,
-  ...input
-}: { label: string; hint?: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ label, required, hint, error, className, ...input }: FieldProps & React.InputHTMLAttributes<HTMLInputElement>) {
   error = useFieldError(input.name) ?? error;
   return (
-    <label className={cn("flex flex-col gap-1.5", className)}>
-      <Label label={label} required={required} />
+    <FieldShell label={label} required={required} hint={hint} error={error} className={className}>
       <input required={required} aria-invalid={Boolean(error)} className={cn(controlClass(error), "h-10")} {...input} />
-      <Help hint={hint} error={error} />
-    </label>
+    </FieldShell>
   );
 }
 
-export function TextareaField({
-  label,
-  required,
-  hint,
-  error,
-  className,
-  ...input
-}: { label: string; hint?: string; error?: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextareaField({ label, required, hint, error, className, ...input }: FieldProps & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   error = useFieldError(input.name) ?? error;
   return (
-    <label className={cn("flex flex-col gap-1.5", className)}>
-      <Label label={label} required={required} />
+    <FieldShell label={label} required={required} hint={hint} error={error} className={className}>
       <textarea required={required} rows={4} aria-invalid={Boolean(error)} className={cn(controlClass(error), "min-h-[88px] py-2.5")} {...input} />
-      <Help hint={hint} error={error} />
-    </label>
+    </FieldShell>
   );
 }
 
@@ -84,17 +75,13 @@ export function SelectField({
   error,
   className,
   ...input
-}: {
-  label: string;
+}: FieldProps & {
   options: { value: string; label: string }[];
   placeholder?: string;
-  hint?: string;
-  error?: string;
 } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   error = useFieldError(input.name) ?? error;
   return (
-    <label className={cn("flex flex-col gap-1.5", className)}>
-      <Label label={label} required={required} />
+    <FieldShell label={label} required={required} hint={hint} error={error} className={className}>
       <span className="relative">
         <select required={required} aria-invalid={Boolean(error)} className={cn(controlClass(error), "h-10 appearance-none pr-9")} {...input}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
@@ -106,8 +93,7 @@ export function SelectField({
         </select>
         <LibIcon name="chevron-down" size={16} className="pointer-events-none absolute right-3 top-3 text-ink" />
       </span>
-      <Help hint={hint} error={error} />
-    </label>
+    </FieldShell>
   );
 }
 
@@ -121,11 +107,8 @@ export function UploadField({
   formats = "PDF, DOCX, DWG, XLSX, ZIP · maks. 50 MB",
   current,
   className,
-}: {
-  label: string;
+}: FieldProps & {
   required?: boolean;
-  hint?: string;
-  error?: string;
   accept?: string;
   name: string;
   formats?: string;
@@ -204,6 +187,15 @@ export function UploadField({
   );
 }
 
+function LabelText({ label, description }: { label: string; description?: string }) {
+  return (
+    <span className="flex flex-col">
+      <span className="text-[13px] font-medium text-ink">{label}</span>
+      {description && <span className="text-xs text-muted">{description}</span>}
+    </span>
+  );
+}
+
 export function CheckboxField({
   label,
   description,
@@ -212,10 +204,7 @@ export function CheckboxField({
   return (
     <label className="flex cursor-pointer items-start gap-3">
       <input type="checkbox" className="mt-0.5 size-[18px] rounded accent-primary" {...input} />
-      <span className="flex flex-col">
-        <span className="text-[13px] font-medium text-ink">{label}</span>
-        {description && <span className="text-xs text-muted">{description}</span>}
-      </span>
+      <LabelText label={label} description={description} />
     </label>
   );
 }
@@ -223,10 +212,7 @@ export function CheckboxField({
 export function Toggle({ label, description, ...input }: { label: string; description?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4">
-      <span className="flex flex-col">
-        <span className="text-[13px] font-medium text-ink">{label}</span>
-        {description && <span className="text-xs text-muted">{description}</span>}
-      </span>
+      <LabelText label={label} description={description} />
       <span className="relative inline-flex shrink-0">
         <input type="checkbox" className="peer sr-only" {...input} />
         <span className="h-[22px] w-10 rounded-full bg-[#cfd6e2] transition-colors peer-checked:bg-success" />
@@ -287,12 +273,8 @@ export function ActionForm({
   );
 }
 
-export function useFormFailed() {
-  return Boolean(useContext(FormStateContext).state?.toast);
-}
-
 export function RetryLabel({ label }: { label: string }) {
-  return useFormFailed() ? (
+  return useContext(FormStateContext).state?.toast ? (
     <>
       <LibIcon name="reset" size={14} /> Coba Lagi
     </>
@@ -304,7 +286,13 @@ export function RetryLabel({ label }: { label: string }) {
 export function ActionFormAlert({ fallback }: { fallback?: string }) {
   const { state } = useContext(FormStateContext);
   const message = state?.error ?? (state?.fields && Object.keys(state.fields).length ? fallback ?? "Periksa kembali isian yang ditandai merah sebelum menyimpan." : undefined);
-  return <FormAlert>{message}</FormAlert>;
+  if (!message) return null;
+  return (
+    <div role="alert" className="flex items-center gap-2 rounded-lg border border-danger/40 bg-danger-light px-3 py-2.5 text-[12.5px] font-medium text-danger">
+      <LibIcon name="help" size={14} className="shrink-0" />
+      {message}
+    </div>
+  );
 }
 
 export function SubmitButton({

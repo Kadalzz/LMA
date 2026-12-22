@@ -26,7 +26,7 @@ export interface Category {
   color: string;
 }
 
-export interface Course {
+interface Course {
   id: string;
   title: string;
   slug: string;
@@ -66,7 +66,7 @@ export interface Enrollment {
     | null;
 }
 
-export type AnnouncementCategory = "news" | "maintenance" | "achievement";
+type AnnouncementCategory = "news" | "maintenance" | "achievement";
 
 export interface Announcement {
   id: string;

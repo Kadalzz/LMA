@@ -10,17 +10,9 @@ const SCORES = [
   { value: "1", label: "1 - Sangat kurang" },
 ];
 
-export function ReviewForm({
-  action,
-  courseId,
-  slug,
-  initial,
-}: {
-  action: FormAction;
-  courseId: string;
-  slug: string;
-  initial: { rating: number; comment: string | null } | null;
-}) {
+type FormProps = { action: FormAction; courseId: string; slug: string };
+
+export function ReviewForm({ action, courseId, slug, initial }: FormProps & { initial: { rating: number; comment: string | null } | null }) {
   return (
     <ActionForm action={action} className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <input type="hidden" name="course_id" value={courseId} />
@@ -35,17 +27,9 @@ export function ReviewForm({
   );
 }
 
-export function FeedbackForm({
-  action,
-  courseId,
-  slug,
-  initial,
-}: {
-  action: FormAction;
-  courseId: string;
-  slug: string;
-  initial: { material_score: number; instructor_score: number; suggestion: string | null } | null;
-}) {
+type Feedback = { material_score: number; instructor_score: number; suggestion: string | null };
+
+export function FeedbackForm({ action, courseId, slug, initial }: FormProps & { initial: Feedback | null }) {
   return (
     <ActionForm action={action} className="flex flex-col gap-3">
       <input type="hidden" name="course_id" value={courseId} />

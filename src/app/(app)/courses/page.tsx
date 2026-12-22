@@ -46,10 +46,7 @@ export default async function CoursesPage({
     const s = p.toString();
     return s ? `/courses?${s}` : "/courses";
   };
-  const levelCounts = (["beginner", "intermediate", "advanced", "all_level"] as CourseLevel[]).map((l) => ({
-    level: l,
-    count: catalog.filter((c) => c.level === l).length,
-  }));
+  const clearHref = clearParam("/courses", sp);
 
   const header = <PageHeader title="Courses" description="Explore our learning resources to develop your skills and knowledge." />;
 
@@ -85,13 +82,13 @@ export default async function CoursesPage({
             ))}
           </FilterGroup>
           <FilterGroup title="Level">
-            {levelCounts.map((l) => (
+            {(["beginner", "intermediate", "advanced", "all_level"] as CourseLevel[]).map((l) => (
               <FilterLink
-                key={l.level}
-                href={href({ level: sp.level === l.level ? undefined : l.level })}
-                active={sp.level === l.level}
-                label={LEVEL_LABEL[l.level]}
-                count={l.count}
+                key={l}
+                href={href({ level: sp.level === l ? undefined : l })}
+                active={sp.level === l}
+                label={LEVEL_LABEL[l]}
+                count={catalog.filter((c) => c.level === l).length}
               />
             ))}
           </FilterGroup>
@@ -139,10 +136,10 @@ export default async function CoursesPage({
           ]}
         />
         <p className="text-[13px] text-muted">Showing {list.length} courses</p>
-        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearParam("/courses", sp)} />}
+        {sp.q && list.length > 0 && <SearchSummary count={list.length} query={sp.q} clearHref={clearHref} />}
         {list.length === 0 ? (
           sp.q ? (
-            <NoResults query={sp.q} clearHref={clearParam("/courses", sp)} />
+            <NoResults query={sp.q} clearHref={clearHref} />
           ) : (
             <EmptyState
               icon="search"

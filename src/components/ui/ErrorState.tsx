@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button, buttonClass } from "./Button";
 import { LibIcon } from "./Icon";
 
-export function ErrorState({
+function ErrorState({
   type,
   onRetry,
   backHref = "/dashboard",

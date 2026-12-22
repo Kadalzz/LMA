@@ -1,4 +1,4 @@
-export function toCsv(rows: Record<string, unknown>[]) {
+function toCsv(rows: Record<string, unknown>[]) {
   if (rows.length === 0) return "";
   const headers = Object.keys(rows[0]!);
   const esc = (v: unknown) => {

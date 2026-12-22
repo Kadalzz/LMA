@@ -1,30 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import type { FormState } from "@/components/ui/Form";
-import { requireRole } from "@/lib/auth";
 import { flash } from "@/lib/flash";
 import { hasFile, publicUrl, uploadFile } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { fromLocalInput, slugify } from "@/lib/utils";
-
-const STAFF = ["admin", "instructor"] as const;
-const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-const opt = (fd: FormData, k: string) => str(fd, k) || null;
-const num = (fd: FormData, k: string, d = 0) => {
-  const n = Number(fd.get(k));
-  return Number.isFinite(n) ? n : d;
-};
-const go = (path: string, kind: "ok" | "error", msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
+import { go, num, opt, removeById, requireStaff, str } from "../form-utils";
 
 const endsBeforeStart = (fd: FormData) => Boolean(str(fd, "start_date") && str(fd, "end_date") && str(fd, "end_date") < str(fd, "start_date"));
 
 export async function saveCourse(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const id = str(fd, "id");
   const title = str(fd, "title");
-  if (title.length < 3) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", "Judul wajib diisi.");
+  const back = id ? `/admin/courses/${id}` : "/admin/courses/new";
+  if (title.length < 3) go(back, "error", "Judul wajib diisi.");
   const supabase = await createClient();
   const row: Record<string, unknown> = {
     title,
@@ -41,7 +32,7 @@ export async function saveCourse(fd: FormData) {
     end_date: opt(fd, "end_date"),
     requires_approval: fd.get("requires_approval") === "on",
   };
-  if (endsBeforeStart(fd)) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", "Tanggal selesai tidak boleh sebelum tanggal mulai.");
+  if (endsBeforeStart(fd)) go(back, "error", "Tanggal selesai tidak boleh sebelum tanggal mulai.");
   const thumb = fd.get("thumbnail");
   if (hasFile(thumb)) {
     const path = await uploadFile("thumbnails", "courses", thumb);
@@ -50,13 +41,13 @@ export async function saveCourse(fd: FormData) {
   const { data, error } = id
     ? await supabase.from("courses").update(row).eq("id", id).select("id").single()
     : await supabase.from("courses").insert(row).select("id").single();
-  if (error || !data) go(id ? `/admin/courses/${id}` : "/admin/courses/new", "error", error?.code === "23505" ? "Slug sudah dipakai course lain." : (error?.message ?? "Gagal menyimpan."));
+  if (error || !data) go(back, "error", error?.code === "23505" ? "Slug sudah dipakai course lain." : (error?.message ?? "Gagal menyimpan."));
   revalidatePath("/", "layout");
   go(id ? `/admin/courses/${data!.id}` : `/admin/courses/${data!.id}/content`, "ok", id ? "Course berhasil diperbarui" : "Course berhasil ditambahkan");
 }
 
 export async function saveCourseForm(_prev: FormState, fd: FormData): Promise<FormState> {
-  const { user } = await requireRole([...STAFF]);
+  const { user } = await requireStaff();
   const id = str(fd, "id");
   const title = str(fd, "title");
   const fields: Record<string, string> = {};
@@ -100,7 +91,7 @@ export async function saveCourseForm(_prev: FormState, fd: FormData): Promise<Fo
 }
 
 export async function setCourseStatus(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const status = str(fd, "status");
   const title = str(fd, "title");
   const supabase = await createClient();
@@ -112,7 +103,7 @@ export async function setCourseStatus(fd: FormData) {
 }
 
 export async function deleteCourse(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const title = str(fd, "title");
   const supabase = await createClient();
   const { error } = await supabase.from("courses").delete().eq("id", str(fd, "id"));
@@ -122,7 +113,7 @@ export async function deleteCourse(fd: FormData) {
 }
 
 export async function saveCategory(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const name = str(fd, "name");
   if (!name) flash("/admin/courses", "error", "Nama kategori wajib diisi");
   const supabase = await createClient();
@@ -133,14 +124,12 @@ export async function saveCategory(fd: FormData) {
 }
 
 export async function deleteCategory(fd: FormData) {
-  await requireRole([...STAFF]);
-  const supabase = await createClient();
-  await supabase.from("categories").delete().eq("id", str(fd, "id"));
-  revalidatePath("/", "layout");
+  await requireStaff();
+  await removeById("categories", fd);
 }
 
 export async function saveModule(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const id = str(fd, "id");
   const back = `/admin/courses/${courseId}/content`;
@@ -158,7 +147,7 @@ export async function saveModule(fd: FormData) {
 }
 
 export async function moveModule(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const id = str(fd, "id");
   const dir = num(fd, "dir");
@@ -175,14 +164,12 @@ export async function moveModule(fd: FormData) {
 }
 
 export async function deleteModule(fd: FormData) {
-  await requireRole([...STAFF]);
-  const supabase = await createClient();
-  await supabase.from("modules").delete().eq("id", str(fd, "id"));
-  revalidatePath("/", "layout");
+  await requireStaff();
+  await removeById("modules", fd);
 }
 
 export async function saveLesson(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const moduleId = str(fd, "module_id");
   const id = str(fd, "id");
@@ -217,14 +204,12 @@ export async function saveLesson(fd: FormData) {
 }
 
 export async function deleteLesson(fd: FormData) {
-  await requireRole([...STAFF]);
-  const supabase = await createClient();
-  await supabase.from("lessons").delete().eq("id", str(fd, "id"));
-  revalidatePath("/", "layout");
+  await requireStaff();
+  await removeById("lessons", fd);
 }
 
 export async function saveAssignment(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const id = str(fd, "id");
   const back = id ? `/admin/courses/${courseId}/assignments/${id}` : `/admin/courses/${courseId}/assignments`;
@@ -245,7 +230,7 @@ export async function saveAssignment(fd: FormData) {
 }
 
 export async function deleteAssignment(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const supabase = await createClient();
   await supabase.from("assignments").delete().eq("id", str(fd, "id"));
@@ -254,7 +239,7 @@ export async function deleteAssignment(fd: FormData) {
 }
 
 export async function gradeSubmission(fd: FormData) {
-  const { user } = await requireRole([...STAFF]);
+  const { user } = await requireStaff();
   const back = str(fd, "back");
   const max = num(fd, "max_score", 100);
   const score = num(fd, "score", -1);
@@ -269,7 +254,7 @@ export async function gradeSubmission(fd: FormData) {
 }
 
 export async function saveQuiz(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const id = str(fd, "id");
   const title = str(fd, "title");
@@ -295,7 +280,7 @@ export async function saveQuiz(fd: FormData) {
 }
 
 export async function deleteQuiz(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const supabase = await createClient();
   await supabase.from("quizzes").delete().eq("id", str(fd, "id"));
@@ -304,7 +289,7 @@ export async function deleteQuiz(fd: FormData) {
 }
 
 export async function saveQuestion(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const back = str(fd, "back");
   const quizId = str(fd, "quiz_id");
   const id = str(fd, "id");
@@ -332,14 +317,14 @@ export async function saveQuestion(fd: FormData) {
 }
 
 export async function deleteQuestion(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const supabase = await createClient();
   await supabase.from("quiz_questions").delete().eq("id", str(fd, "id"));
   revalidatePath(str(fd, "back"));
 }
 
 export async function enrollLearner(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const courseId = str(fd, "course_id");
   const back = `/admin/courses/${courseId}/learners`;
   const userId = str(fd, "user_id");
@@ -351,14 +336,12 @@ export async function enrollLearner(fd: FormData) {
 }
 
 export async function removeEnrollment(fd: FormData) {
-  await requireRole([...STAFF]);
-  const supabase = await createClient();
-  await supabase.from("enrollments").delete().eq("id", str(fd, "id"));
-  revalidatePath("/", "layout");
+  await requireStaff();
+  await removeById("enrollments", fd);
 }
 
 export async function decideRequest(fd: FormData) {
-  const { user } = await requireRole([...STAFF]);
+  const { user } = await requireStaff();
   const back = `/admin/courses/${str(fd, "course_id")}/requests`;
   const status = str(fd, "decision") === "approved" ? "approved" : "rejected";
   const supabase = await createClient();
@@ -373,7 +356,7 @@ export async function decideRequest(fd: FormData) {
 }
 
 export async function deleteReview(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const back = `/admin/courses/${str(fd, "course_id")}/feedback`;
   const supabase = await createClient();
   const { error } = await supabase.from("course_reviews").delete().eq("id", str(fd, "id"));

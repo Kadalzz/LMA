@@ -1,20 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
 import { fileTypeOf } from "@/lib/data/resources";
 import { hasFile, publicUrl, uploadFile } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { fromLocalInput, slugify } from "@/lib/utils";
-
-const STAFF = ["admin", "instructor"] as const;
-const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-const opt = (fd: FormData, k: string) => str(fd, k) || null;
-const go = (path: string, kind: "ok" | "error", msg: string): never => redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);
+import { go, opt, removeById, requireStaff, str } from "./form-utils";
 
 export async function saveSession(fd: FormData) {
-  const { user } = await requireRole([...STAFF]);
+  const { user } = await requireStaff();
   const id = str(fd, "id");
   const back = id ? `/admin/live-sessions/${id}` : "/admin/live-sessions";
   const starts = fromLocalInput(fd.get("starts_at"));
@@ -43,15 +37,13 @@ export async function saveSession(fd: FormData) {
 }
 
 export async function deleteSession(fd: FormData) {
-  await requireRole([...STAFF]);
-  const supabase = await createClient();
-  await supabase.from("live_sessions").delete().eq("id", str(fd, "id"));
-  revalidatePath("/", "layout");
+  await requireStaff();
+  await removeById("live_sessions", fd);
   go("/admin/live-sessions", "ok", "Sesi berhasil dihapus");
 }
 
 export async function setAttendance(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const supabase = await createClient();
   await supabase
     .from("live_session_registrations")
@@ -62,7 +54,7 @@ export async function setAttendance(fd: FormData) {
 }
 
 export async function saveResource(fd: FormData) {
-  const { user } = await requireRole([...STAFF]);
+  const { user } = await requireStaff();
   const file = fd.get("file");
   const link = opt(fd, "link");
   if (!str(fd, "title")) go("/admin/resources", "error", "Judul wajib diisi.");
@@ -97,7 +89,7 @@ export async function saveResource(fd: FormData) {
 }
 
 export async function deleteResource(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const supabase = await createClient();
   const { data } = await supabase.from("resources").select("file_url").eq("id", str(fd, "id")).maybeSingle();
   if (data?.file_url && !/^https?:/.test(data.file_url)) await supabase.storage.from("resources").remove([data.file_url]);
@@ -106,7 +98,7 @@ export async function deleteResource(fd: FormData) {
 }
 
 export async function savePath(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const id = str(fd, "id");
   const title = str(fd, "title");
   const back = id ? `/admin/learning-paths/${id}` : "/admin/learning-paths";
@@ -130,15 +122,13 @@ export async function savePath(fd: FormData) {
 }
 
 export async function deletePath(fd: FormData) {
-  await requireRole([...STAFF]);
-  const supabase = await createClient();
-  await supabase.from("learning_paths").delete().eq("id", str(fd, "id"));
-  revalidatePath("/", "layout");
+  await requireStaff();
+  await removeById("learning_paths", fd);
   go("/admin/learning-paths", "ok", "Learning path berhasil dihapus");
 }
 
 export async function addPathCourse(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const pathId = str(fd, "path_id");
   const back = `/admin/learning-paths/${pathId}`;
   if (!str(fd, "course_id")) go(back, "error", "Pilih course.");
@@ -155,7 +145,7 @@ export async function addPathCourse(fd: FormData) {
 }
 
 export async function removePathCourse(fd: FormData) {
-  await requireRole([...STAFF]);
+  await requireStaff();
   const supabase = await createClient();
   await supabase.from("learning_path_courses").delete().eq("path_id", str(fd, "path_id")).eq("course_id", str(fd, "course_id"));
   revalidatePath("/", "layout");

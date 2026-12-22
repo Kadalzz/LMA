@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Upload } from "lucide-react";
 import { ActiveSwitch } from "@/components/admin/ActiveSwitch";
+import { StatTile } from "@/components/admin/StatTile";
 import { UserModal } from "@/components/admin/UserForm";
 import { ServiceKeyNotice } from "@/components/layout/AdminNotice";
 import { Avatar } from "@/components/ui/Avatar";
@@ -11,7 +12,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyPanel, EmptyState, Highlight, NoResults, SearchSummary, clearParam } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { ConfirmSubmit } from "@/components/ui/Form";
-import { LibIcon, type LibIconName } from "@/components/ui/Icon";
+import { LibIcon } from "@/components/ui/Icon";
 import { PageHeader, PageLayout } from "@/components/ui/PageHeader";
 import { Pagination, pageParam, paginate } from "@/components/ui/Pagination";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -21,7 +22,7 @@ import { getSettings } from "@/lib/settings";
 import { isAdminApiConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type Role } from "@/lib/types";
-import { cn, formatDate, relativeTime } from "@/lib/utils";
+import { formatDate, relativeTime } from "@/lib/utils";
 import { deleteUser, saveUser, setUserActive } from "./actions";
 
 export const metadata: Metadata = { title: "User Management" };
@@ -149,11 +150,11 @@ export default async function UsersPage({
     >
       {!isAdminApiConfigured && <ServiceKeyNotice />}
       <div className="grid gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-        <Stat icon="users" tone="bg-primary" value={all.length} label="Total Users" />
-        <Stat icon="graduation" tone="bg-success" value={count("learner")} label="Learner" />
-        <Stat icon="edit" tone="bg-accent" value={count("instructor")} label="Instructor" />
-        <Stat icon="shield" tone="bg-purple" value={count("admin")} label="Administrator" />
-        <Stat icon="lock" tone="bg-danger" value={all.filter((u) => !u.is_active).length} label="Nonaktif" />
+        <StatTile icon="users" tone="bg-primary" value={all.length} label="Total Users" />
+        <StatTile icon="graduation" tone="bg-success" value={count("learner")} label="Learner" />
+        <StatTile icon="edit" tone="bg-accent" value={count("instructor")} label="Instructor" />
+        <StatTile icon="shield" tone="bg-purple" value={count("admin")} label="Administrator" />
+        <StatTile icon="lock" tone="bg-danger" value={all.filter((u) => !u.is_active).length} label="Nonaktif" />
         <LinkButton href={withParam("new", "1")} scroll={false} className="h-auto min-h-[66px]">
           <LibIcon name="plus" size={16} /> Tambah User
         </LinkButton>
@@ -252,19 +253,5 @@ export default async function UsersPage({
       </Card>
       {modal}
     </PageLayout>
-  );
-}
-
-function Stat({ icon, tone, value, label }: { icon: LibIconName; tone: string; value: number; label: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5">
-      <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg text-white", tone)}>
-        <LibIcon name={icon} size={20} />
-      </span>
-      <div>
-        <p className="text-xl font-bold text-ink">{value}</p>
-        <p className="text-xs text-muted">{label}</p>
-      </div>
-    </div>
   );
 }

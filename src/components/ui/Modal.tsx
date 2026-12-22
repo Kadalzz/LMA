@@ -19,7 +19,7 @@ function useEscape(onClose: () => void) {
   }, [onClose]);
 }
 
-export function Overlay({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+function Overlay({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   useEscape(onClose);
   return createPortal(
     <div
